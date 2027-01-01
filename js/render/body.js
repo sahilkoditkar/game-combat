@@ -14,6 +14,8 @@ export const BI = Object.fromEntries(BONES.map((b, i) => [b, i]));
 
 // ---------------------------------------------------------------- loading
 export const MODELS = {};
+// Phones get fewer triangles: k stretches how coarse a garment's mesh may be, and above 1 the scans keep their original mesh.
+export const LITE = { k: 1 };
 const NAMES = ['man', 'woman', 'orrin', 'sable', 'khepra', 'rusk', 'ilse', 'marek'], HAIR = ['sable', 'khepra', 'ilse', 'marek'];
 export async function loadModels(progress = () => {}) {
   let done = 0; const total = NAMES.length * 4 + HAIR.length, tick = (v) => { progress(++done / total); return v; };
@@ -21,7 +23,7 @@ export async function loadModels(progress = () => {}) {
   const tl = new T.TextureLoader(), tex = async (u, srgb) => { const t = tick(await tl.loadAsync(`models/${u}.webp`)); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
   await Promise.all(NAMES.map(async (n) => {
     const [info, bin, c, nm, h] = await Promise.all([get(n + '.json', 'json'), get(n + '.bin', 'arrayBuffer'), tex(n + '-c', true), tex(n + '-n'), HAIR.includes(n) ? tex(n + '-h', true) : null]);
-    MODELS[n] = { ...refine(unpack(info, bin)), info, map: c, nor: nm, hair: h };
+    MODELS[n] = { ...(LITE.k > 1 ? unpack(info, bin) : refine(unpack(info, bin))), info, map: c, nor: nm, hair: h };
   }));
 }
 function unpack(d, buf) {
@@ -174,7 +176,7 @@ export class Body {
   // off lifts it from the body, puff lifts the middle further, relief comes from the material's height field.
   patch(name, mat, { y0 = -9, y1 = 9, a0 = -180, a1 = 180, off = 0.012, keep, puff = 0, trim, part, res = 0.011, cover = true, skirt = true, disp, space } = {}) {
     if (!this.cut[name]) return; const h0 = this.rig.rest.head, ghost = mat.flatShading; if (ghost) { this.facets(name, mat, { y0, y1, a0, a1, off, keep, part }); cover = skirt = false; if (!trim) return; } const [t0, t1] = SPAN[name], full = a1 - a0 >= 359.9, mid = (a0 + a1) / 2, H = mat.userData.relief, rel = disp || (H ? (a, y) => H.at(a, y) : null); y0 = Math.max(y0, name.startsWith('arm') ? t0 - 0.05 : t0 + 0.004); y1 = Math.min(y1, t1 + 0.02);
-    let L = this.surface(name, 0), e = edgeOf(L), m = 0, A, D; res = Math.min(res, (y1 - y0) / 2.4);
+    if (res > 0.009) res *= LITE.k; let L = this.surface(name, 0), e = edgeOf(L), m = 0, A, D; res = Math.min(res, (y1 - y0) / 2.4);
     { let rs = 0, rn = 0; for (let i = 0; i < L.p.length / 3; i++) { const q = this.polar(name, L.r, i); if (q[1] > y0 - 0.02 && q[1] < y1 + 0.02) { rs += q[2]; rn++; } } m = (rs / (rn || 1)) * RAD; }
     const dist = (a, y) => { if (!full) { while (a < mid - 180) a += 360; while (a > mid + 180) a -= 360; } let d = Math.min(y - y0, y1 - y); if (!full) d = Math.min(d, (a - a0) * m, (a1 - a) * m); return keep ? Math.min(d, keep(a, y, m)) : d; }, at = (a, y, M, i) => { const d = dist(a, y); return space ? Math.min(d, space(M[i * 3] - h0.x, y - h0.y, M[i * 3 + 2])) : d; }; // space: the same, in head coordinates
     const look = () => { const n = L.p.length / 3; A = new Float32Array(n); D = new Float32Array(n); for (let i = 0; i < n; i++) { const q = this.polar(name, L.r, i); A[i] = q[0]; D[i] = at(q[0], q[1], L.r, i); } };

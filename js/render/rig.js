@@ -1,7 +1,7 @@
 // Fighter bodies: a flat bone set driven by two-bone IK, a scanned human skinned to it (see body.js), attached armour,
 // verlet cloth, and a hidden skeleton used by x-ray supers and finishers.
 import * as T from '../../vendor/three.bundle.js';
-import { Body, BONES, BI, skinMat } from './body.js';
+import { Body, BONES, BI, skinMat, LITE } from './body.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const RAD = Math.PI / 180;
@@ -75,21 +75,6 @@ export function bodyTex(y0, y1, draw, { w = 512, h = 512, seed = 1, grime = 0.35
     g.globalAlpha = 1;
   });
 }
-// Soft painted muscle shading used on bare torsos.
-export function paintMuscle(g, fx, fy, { dark = 'rgba(40,10,0,.5)', light = 'rgba(255,220,180,.22)', from = -180, to = 180 } = {}) {
-  g.save(); g.beginPath(); g.rect(fx(from), 0, fx(to) - fx(from), g.canvas.height); g.clip();
-  const blob = (a, y, ra, ry, col) => { const x = fx(a), yy = fy(y), rx = Math.abs(fx(ra) - fx(0)), r2 = Math.abs(fy(ry) - fy(0)); g.save(); g.translate(x, yy); g.scale(rx, r2); const q = g.createRadialGradient(0, 0, 0.1, 0, 0, 1); q.addColorStop(0, col); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
-  for (const s of [-1, 1]) {
-    blob(s * 30, 1.37, 32, 0.055, light); blob(s * 30, 1.375, 20, 0.03, light);
-    blob(s * 32, 1.3, 34, 0.018, dark); blob(s * 62, 1.34, 12, 0.07, dark);
-    for (let i = 0; i < 3; i++) { blob(s * 13, 1.235 - i * 0.062, 11, 0.026, light); blob(s * 13, 1.204 - i * 0.062, 13, 0.01, dark); }
-    blob(s * 27, 1.14, 5, 0.1, dark); blob(s * 50, 1.2, 14, 0.05, light);
-    for (let i = 0; i < 3; i++) blob(s * (55 + i * 5), 1.26 - i * 0.035, 12, 0.009, dark);
-    blob(s * 130, 1.36, 34, 0.08, light); blob(s * 145, 1.28, 30, 0.02, dark);
-  }
-  blob(0, 1.34, 4, 0.06, dark); blob(0, 1.17, 3, 0.1, dark); blob(180, 1.25, 5, 0.2, dark); blob(-180, 1.25, 5, 0.2, dark); blob(0, 1.085, 3, 0.01, dark);
-  g.restore();
-}
 
 // ---------------------------------------------------------------- materials
 // Every fighter material shares a rim light and a hit flash, injected into the standard shader.
@@ -100,10 +85,15 @@ export function charMat(rig, o) {
     Object.assign(sh.uniforms, rig.uni); sh.uniforms.uRimK = { value: rim };
     sh.fragmentShader = sh.fragmentShader
       .replace('void main() {', 'uniform vec3 uRim; uniform vec3 uFlash; uniform float uRimK;\nvoid main() {')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.6)); // polished plate glints, it does not blind
+        #ifdef USE_CLEARCOAT
+          clearcoatSpecularDirect = min(clearcoatSpecularDirect, vec3(1.4));
+        #endif`)
       .replace('#include <opaque_fragment>', `
         float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.6);
         float rimUp = 0.45 + 0.55 * saturate(normal.y * 0.5 + 0.5 + abs(normal.x) * 0.4);
-        outgoingLight += uRim * rimF * rimUp * uRimK + uFlash * (0.35 + rimF);
+        outgoingLight += uRim * rimF * rimUp * uRimK + uFlash * (0.14 + rimF);
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'rim' + (physical ? 'p' : 's');
@@ -139,7 +129,6 @@ export function tube(rows, { rings = 30, seg = 24, sq = 2, bump, disp, weight, x
   for (let i = 0; i <= rings; i++) { const a = i * (seg + 1), b = a + seg, x2 = n.getX(a) + n.getX(b), y2 = n.getY(a) + n.getY(b), z2 = n.getZ(a) + n.getZ(b), l = Math.hypot(x2, y2, z2) || 1; n.setXYZ(a, x2 / l, y2 / l, z2 / l); n.setXYZ(b, x2 / l, y2 / l, z2 / l); }
   return g;
 }
-const sgn = (s) => (s === 'R' ? 1.7 : 0);
 const gauss = (x, s) => Math.exp(-(x * x) / (2 * s * s));
 const m4 = new T.Matrix4(), e1 = new T.Euler(), q1 = new T.Quaternion();
 export function place(geo, [x = 0, y = 0, z = 0] = [], [rx = 0, ry = 0, rz = 0] = [], s = 1) {
@@ -212,7 +201,7 @@ export function blob(rx, ry, rz, e = 0.6, seg = 18) { const g = new T.SphereGeom
 // A boot lofted from heel to toe: [x, top height, half width, bottom lift]. The ground sits at y = -0.087.
 const LAST = [[-0.083, 0.03, 0.0008, 0.02], [-0.081, 0.04, 0.01, 0.02], [-0.076, 0.062, 0.022, 0.008], [-0.06, 0.1, 0.033, 0], [-0.03, 0.124, 0.038, 0], [0.005, 0.122, 0.038, 0.002], [0.035, 0.102, 0.037, 0.004], [0.065, 0.082, 0.04, 0.002], [0.1, 0.067, 0.046, 0], [0.135, 0.056, 0.047, 0], [0.165, 0.047, 0.041, 0.002], [0.188, 0.037, 0.029, 0.006], [0.198, 0.026, 0.016, 0.012], [0.202, 0.016, 0.0008, 0.014]];
 function bootGeo(k = 1, pointy = 0) {
-  const loft = (grow, y0, yMax, n = 40, m = 26) => {
+  const loft = (grow, y0, yMax, n = LITE.k > 1 ? 24 : 40, m = LITE.k > 1 ? 14 : 26) => {
     const pos = [], idx = []; for (let i = 0; i <= n; i++) { const [x, h, w, l] = catmull(LAST, i / n), toe = smooth(0.08, 0.2, x), W = (w + grow) * (1 - toe * pointy * 0.4), X = x + toe * pointy * 0.035 + grow * (x > 0.05 ? 1 : -1) * 0.9; for (let j = 0; j <= m; j++) { const a = (j / m) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), sx = Math.sign(s) * Math.pow(Math.abs(s), 0.62), top = Math.min(h, yMax), cy = c > 0 ? y0 + (top - y0) * (0.3 + 0.7 * Math.pow(c, 0.75)) : y0 + (top - y0) * 0.3 * (1 + Math.max(-1, c * 2.2)) + l * (1 + c) * 0; const nar = c > 0 ? 1 - 0.3 * c * smooth(0.06, 0.12, h) : 1, cap = gauss(x - 0.128, 0.004) * -0.0025 + smooth(0.126, 0.134, x) * 0.002; pos.push(X * k, (-0.087 + cy + (c > 0 ? cap : 0)) * k, sx * (W + cap) * nar * k); if (i < n && j < m) { const q = i * (m + 1) + j; idx.push(q, q + 1, q + m + 1, q + 1, q + m + 2, q + m + 1); } } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(pos.flatMap((v, i) => (i % 3 === 2 ? [] : [v * 4])), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
   };
@@ -295,7 +284,7 @@ export class Rig {
     this.bones = {}; const list = BONES.map((n) => { const o = new T.Bone(); o.position.copy(this.rest[n]); this.root.add(o); this.bones[n] = o; return o; });
     this.root.updateMatrixWorld(true); this.skel = new T.Skeleton(list); this.skelA = new T.Skeleton(list, this.body.inv);
     this.buckets = new Map(); this.meshes = []; this.ribbons = []; this.anchors = {}; this.capsules = [0, 1, 2, 3].map(() => [V(), V(), 0.09]);
-    this.split = null; this.headScale = 1; this.extra = null; this.jaw = 0; this.lid = 0;
+    this.split = null; this.headScale = 1; this.extra = null; this.jaw = 0; this.lid = 0; this.roll = {};
     this.mat = (o) => charMat(this, o);
     this.M = look.mats(this); this.wear(look); look.dress?.(this); this.flesh(look);
     const fl = this.mat({ color: 0x5c0708, roughness: 0.3, rim: 0.4 }), cap = (r0, r1) => { const g = blob(r0, 0.03, r1, 0.9, 20), p = g.attributes.position, q = rng(6); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * (0.7 + q() * 1.1)); g.computeVertexNormals(); return g; };
@@ -391,7 +380,7 @@ export class Rig {
   }
   reset() {
     this.tint?.(); if (this.boneMeshes) this.tintBones(null, this.boneMat); if (this.wing !== undefined) this.wing = 0;
-    this.skin(null); if (this.split) { this.split = null; this.tear(false); } this.headScale = 1; for (const m of this.meshes) m.userData.hide = false; for (const r of this.ribbons) { r.mesh.visible = true; r.fresh = true; }
+    this.skin(null); if (this.split) { this.split = null; this.tear(false); } this.headScale = 1; this.jaw = this.lid = 0; this.roll = {}; for (const m of this.meshes) m.userData.hide = false; for (const r of this.ribbons) { r.mesh.visible = true; r.fresh = true; }
     if (this.boneMeshes) for (const m of this.boneMeshes) m.visible = false; this.uni.uFlash.value.setRGB(0, 0, 0); this.root.visible = true; this.root.rotation.set(0, 0, 0); this.applyVis();
   }
 
@@ -439,7 +428,10 @@ export class Rig {
     c.position.copy(R['clav' + s]).sub(R.chest).applyQuaternion(cq).add(B.chest.position); S.u.copy(R['arm' + s]).sub(R['clav' + s]).normalize(); S.w.copy(a.position).sub(c.position).applyQuaternion(i).normalize(); c.quaternion.copy(cq).multiply(S.q2.setFromUnitVectors(S.u, S.w));
     // The top of the upper arm swings with the arm but takes little of its twist. Measured from a mid-range pose, so it never flips.
     S.w.set(0, -1, 0).applyQuaternion(a.quaternion).applyQuaternion(i); S.u.set(0.45, -0.35, 0.82 * sg).normalize(); S.q2.setFromUnitVectors(S.u, S.w); S.q3.setFromUnitVectors(S.w.set(0, -1, 0), S.u); const up = B['up' + s]; up.position.copy(a.position); up.quaternion.copy(cq).multiply(S.q2).multiply(S.q3).slerp(a.quaternion, 0.35);
-    B['tw' + s].position.copy(B['fore' + s].position); B['tw' + s].quaternion.copy(B['fore' + s].quaternion);
+    // Turn the palm the way a fighter would: towards the face in guard, towards the floor on a straight punch.
+    const F = B['fore' + s], h = B['hand' + s], f = S.u.set(0, -1, 0).applyQuaternion(F.quaternion), rise = smooth(0.1, 0.85, f.y), ext = smooth(0.62, 0.95, S.w.copy(h.position).sub(a.position).length() / (UPPER + FORE)) * (1 - rise);
+    const P = S.p2.set(-0.55 * rise - 0.15, -1.3 * ext - 0.25 * (1 - rise), -sg * (1 - ext * 0.8)); P.addScaledVector(f, -P.dot(f)).normalize(); S.w.set(1, 0, 0).applyQuaternion(F.quaternion); const cr = S.p.copy(S.w).cross(P).dot(f), an = clamp(-Math.atan2(cr, S.w.dot(P)), -2.6, 2.6);
+    this.roll[s] = (this.roll[s] ?? an) + clamp(((an - (this.roll[s] ?? an) + 9.4248) % 6.2832) - 3.1416, -0.5, 0.5); S.q.setFromAxisAngle(Y, this.roll[s]); h.quaternion.copy(F.quaternion).multiply(S.q); S.q.setFromAxisAngle(Y, this.roll[s] * 0.5); B['tw' + s].position.copy(F.position); B['tw' + s].quaternion.copy(F.quaternion).multiply(S.q);
   }
 
   place(x, y, face, scale, z = 0, yaw = 0) {

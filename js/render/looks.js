@@ -1,7 +1,7 @@
 // Costumes. Each look returns proportions, sculpted materials and the geometry that dresses the rig.
 import * as T from '../../vendor/three.bundle.js';
-import { bodyTex, canvasTex, headGeo, grainTex, weaveTex, place, shell, lathe, horn, rbox, blob, ring, cyl, merge, lerp, rng, clamp, smooth } from './rig.js';
-import { Relief, torsoMuscle, armMuscle, legMuscle, foldRelief, crushRelief, wrapRelief, groove, hammerTex } from './relief.js';
+import { bodyTex, canvasTex, headGeo, grainTex, weaveTex, place, shell, lathe, horn, rbox, ring, cyl, merge, lerp, rng, clamp, smooth } from './rig.js';
+import { Relief, armMuscle, foldRelief, crushRelief, wrapRelief, groove, hammerTex } from './relief.js';
 
 const TY = [0.855, 1.575], AY = [0.865, 1.496], LY = [0.065, 1.01];
 const TG = 0.98, AG = 0.34, LG = 0.5; // average girths, in metres
@@ -65,14 +65,13 @@ function hoodMat(rig, c, seed = 1, o = {}) { const R = new Relief(0, 1, 1, 256, 
 // Cloth trousers and sleeves.
 const trouser = (rig, c, { seed = 1, knee = 1, amp = 0.0065, paint, extra, ...o } = {}) => sculpt(rig, LY, LG, (g, fx, fy, w, h) => { flat(c)(g, fx, fy, w, h); paint?.(g, fx, fy, w, h); }, (R) => { foldRelief(R, { y0: 0.5, y1: 1.0, n: 24, amp, r: 0.012, lean: 26, seed }); foldRelief(R, { y0: 0.34, y1: 0.58, n: 14, amp: amp * 0.8, r: 0.01, lean: 34, seed: seed + 1 }); crushRelief(R, { y: 0.49, span: 0.15, n: 7, amp: amp * knee, r: 0.01, seed }); crushRelief(R, { y: 0.9, span: 0.06, n: 3, amp: amp * 0.8, r: 0.009, seed: seed + 4, at: 0, arc: 150 }); R.noise(0.0008, 5, seed); extra?.(R); }, { rim: 0.5, ...o }, { seed, grime: 0.5, ao: 0.5 });
 const sleeve = (rig, side, c, { seed = 1, amp = 0.005, paint, extra, ...o } = {}) => sculpt(rig, AY, AG, (g, fx, fy, w, h) => { flat(c)(g, fx, fy, w, h); paint?.(g, fx, fy, w, h); }, (R) => { foldRelief(R, { y0: 1.12, y1: 1.47, n: 15, amp, r: 0.009, lean: 40, seed }); foldRelief(R, { y0: 0.9, y1: 1.15, n: 12, amp: amp * 0.8, r: 0.008, lean: 40, seed: seed + 3 }); crushRelief(R, { y: 1.14, span: 0.12, n: 7, amp, r: 0.008, seed, at: 0, arc: 150 }); R.noise(0.0007, 4, seed); extra?.(R); }, { rim: 0.5, ...o }, { w: 256, seed, grime: 0.45, ao: 0.5 });
-const bareArm = (rig, side, c, k, o = {}, paint) => sculpt(rig, AY, AG, (g, fx, fy, w, h) => { flesh(g, w, h, c, 3); paint?.(g, fx, fy, w, h); }, (R) => { armMuscle(R, side, k); R.noise(0.0004, 5, 2); }, { roughness: 0.5, ...o }, { w: 256, seed: 5, grime: 0.18, ao: 1.05 });
 
 // ================================================================ ORRIN
 function orrin(alt) {
   const robe = alt ? '#3d4f74' : '#a8660f', robeD = alt ? '#1b2233' : '#35261a', trim = alt ? '#c9d2e4' : '#f0c868', skin = alt ? 0x6e4a38 : 0x96664a, bronze = alt ? 0x9aa4b4 : 0xc08a40, hood = alt ? '#1c2538' : '#3d220b';
   return {
     body: 'man', head: 'orrin', skin: { tone: skin }, fit: { leg: { off: 0.014, puff: 0.012 }, armL: { off: 0.011 } },
-    build: { sh: 0.222, chest: 1.06, arm: 1.12, fore: 1.06, leg: 1.1, calf: 1.02, waist: 1.02, depth: 1.05, neck: 1.1, boot: 1.04, hand: 1.06 },
+    jaw: 0.55, build: { sh: 0.222, chest: 1.06, arm: 1.12, fore: 1.06, leg: 1.1, calf: 1.02, waist: 1.02, depth: 1.05, neck: 1.1, boot: 1.04, hand: 1.06 },
     mats: (rig) => ({
       armL: sleeve(rig, -1, robe, { seed: 9, amp: 0.0065 }),
       leg: trouser(rig, robeD, { seed: 2, amp: 0.008, extra: (R) => wrapRelief(R, { y0: 0.065, y1: 0.43, n: 9, amp: 0.005 }), paint: (g, fx, fy, w, h) => { g.fillStyle = '#9b8360'; g.fillRect(0, fy(0.43), w, h); } }),
@@ -126,7 +125,7 @@ function sable(alt) {
   const ink = alt ? '#23070d' : '#0e0a1c', sheen = alt ? '#c02c40' : '#6a48e6', pale = alt ? 0xc2a096 : 0xbca09c, eyeC = alt ? 0xff4a4a : 0xa98cff;
   return {
     body: 'woman', head: 'sable', skin: { tone: pale }, hair: { tint: 0x9a94c0 }, iron: { torso: 5, legL: 1, legR: 1, armL: 1, armR: 1 }, fit: { leg: { off: 0.0035 } },
-    build: { fem: 1, sh: 0.168, hip: 0.09, chest: 1, waist: 0.96, hips: 1, depth: 1, arm: 1, fore: 1, leg: 1, calf: 1, pointy: 0.9, boot: 0.92, neck: 1 },
+    jaw: 0.12, build: { fem: 1, sh: 0.168, hip: 0.09, chest: 1, waist: 0.96, hips: 1, depth: 1, arm: 1, fore: 1, leg: 1, calf: 1, pointy: 0.9, boot: 0.92, neck: 1 },
     mats: (rig) => {
       const lac = { physical: 1, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.16, metalness: 0.1, rim: 1.3 };
       return {
@@ -318,7 +317,7 @@ function marek(alt) {
   const coat = alt ? '#4a2c3c' : '#34402f', coatD = alt ? '#2b1722' : '#1e2720', lin = alt ? '#70333a' : '#55623f', sack = '#a68f64', ghost = alt ? 0xff5060 : 0xa6ff3c;
   return {
     body: 'man', head: 'marek', skin: { tone: alt ? 0x8a7a74 : 0x7f8676, sss: 0.1 }, face: { tone: alt ? 0x8f7f78 : 0x868c78, sss: 0.1 }, hair: { tint: 0xb8c0a8 }, fit: { leg: { off: 0.014, puff: 0.012 }, arm: { off: 0.012, puff: 0.006 }, torso: { off: 0.012 } },
-    build: { sh: 0.214, chest: 1.04, waist: 1.06, hips: 1.04, arm: 1.08, fore: 1.06, leg: 1.06, calf: 1.08, boot: 1.14, hand: 1.08, neck: 1.05 },
+    jaw: 0.6, build: { sh: 0.214, chest: 1.04, waist: 1.06, hips: 1.04, arm: 1.08, fore: 1.06, leg: 1.06, calf: 1.08, boot: 1.14, hand: 1.08, neck: 1.05 },
     mats: (rig) => {
       const arm = (s) => sleeve(rig, s, coat, { seed: 33 + s, amp: 0.0068, extra: (R) => wrapRelief(R, { y0: 0.865, y1: 1.02, n: 6, amp: 0.004 }), paint: (g, fx, fy, w, h) => { g.fillStyle = '#93866a'; g.fillRect(0, fy(1.02), w, h); } });
       return {

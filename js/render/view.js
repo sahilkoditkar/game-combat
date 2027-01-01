@@ -8,7 +8,7 @@ import { Stage } from './stage.js';
 import { Cinema } from './cinema.js';
 import { ROSTER } from '../roster.js';
 
-const LIMB = { lp: 'handL', lp2: 'handR', hp: 'handR', ohp: 'handR', lk: 'footL', hk: 'footR', knee: 'shinR', dlp: 'handL', dlk: 'footL', upper: 'handR', sweep: 'footR', jp: 'handR', jk: 'footL', super: 'handR' };
+const LIMB = { lp: 'handL', lp2: 'handR', hp: 'handR', ohp: 'handR', lk: 'footL', hk: 'footR', knee: 'shinR', dlp: 'handL', dlk: 'footL', upper: 'handR', sweep: 'footR', jp: 'handR', jk: 'footR', super: 'handR' };
 const PARENT = { handL: 'foreL', handR: 'foreR', footL: 'shinL', footR: 'shinR', shinR: 'thighR' };
 
 class FighterView {
@@ -24,12 +24,18 @@ class FighterView {
     }
     if (r.wing !== undefined && !cine) r.wing = lerp(r.wing, f.st === 'atk' && f.mv === 's2' ? 1 : f.st === 'win' || f.st === 'fin' ? 0.7 : 0, 0.25);
     let sx = 0; if (s.stop > 0 && (f.st === 'hit' || f.st === 'hitl' || f.st === 'fall' || f.st === 'blk')) sx = (s.stop % 2 ? 1 : -1) * 0.022;
-    r.solve(this.cur); r.place(f.x + sx + this.off.x, f.y + this.off.y, f.face, sc, this.off.z);
+    this.face(f, s, view.time); r.solve(this.cur); r.place(f.x + sx + this.off.x, f.y + this.off.y, f.face, sc, this.off.z);
     this.flash.multiplyScalar(0.82); r.uni.uFlash.value.copy(this.flash);
     this.wind.x = Math.sin(view.time * 0.9 + i) * 0.00035 - 0.0002; this.wind.z = Math.sin(view.time * 1.3 + i * 2) * 0.00025; r.cloth(this.wind);
     // Limb trail during the live part of a strike
     const m = f.st === 'atk' && f.mv ? dataOf(f) : null, on = !!m && !cine && m.type !== 'shot' && m.type !== 'at' && m.type !== 'trap' && f.t >= m.s - 3 && f.t <= m.s + Math.min(m.a, 14) + 1;
     if (on) { this.limb = LIMB[f.mv] || 'handR'; r.world(this.limb, 0.02, this.limb[0] === 'f' ? -0.04 : -0.1, 0, this.a); r.world(PARENT[this.limb], 0, -0.06, 0, this.b); } this.trail.tick(on, this.a, this.b);
+  }
+  // Blinks, shouts behind a strike, winces when hurt, goes slack when knocked out.
+  face(f, s, time) {
+    const r = this.rig, out = f.st === 'ko' || f.st === 'finv', hurt = f.st === 'hit' || f.st === 'hitl' || f.st === 'fall' || f.st === 'held' || f.st === 'hook', m = f.st === 'atk' && f.mv ? dataOf(f) : null, b = (time + this.st.seed * 3.1) % 3.7;
+    let jaw = 0, lid = b < 0.13 ? 1 : 0; if (out) { jaw = 0.5; lid = f.st === 'ko' ? 1 : 0; } else if (hurt) { jaw = 0.9 - Math.min(0.5, f.t * 0.02); lid = 0.75; } else if (m) { const live = f.t > m.s - 4 && f.t < m.s + m.a + 5, big = m.d >= 7 || f.mv === 'super'; jaw = live ? (big ? 1 : 0.45) : 0.1; lid = live ? 0.2 : 0; } else if (f.st === 'down' || f.st === 'dizzy' || f.st === 'stag') { jaw = 0.35; lid = 0.6; } else if (f.st === 'getup' || f.st === 'dash') jaw = 0.2;
+    r.jaw = lerp(r.jaw, -0.42 * jaw * (r.look?.jaw ?? 1), 0.4); r.lid = lerp(r.lid, -0.85 * lid, 0.55);
   }
   dispose(scene) { this.trail.dispose(); this.rig.removeFrom(scene); this.rig.reset(); }
 }
@@ -51,7 +57,7 @@ const GRADE = {
   vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
   fragmentShader: `varying vec2 v; uniform sampler2D tDiffuse; uniform float t,ca,xr,desat,vig,red;
     float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+t)*43758.5453); }
-    void main(){ vec2 d=v-.5; float r2=dot(d,d); vec2 o=d*(ca*.05+.0012)*(.3+r2*3.); vec3 c=vec3(texture2D(tDiffuse,v-o).r,texture2D(tDiffuse,v).g,texture2D(tDiffuse,v+o).b);
+    void main(){ vec2 d=v-.5; float r2=dot(d,d); vec2 o=d*(ca*.018+.0009)*(.3+r2*3.); vec3 c=vec3(texture2D(tDiffuse,v-o).r,texture2D(tDiffuse,v).g,texture2D(tDiffuse,v+o).b);
       float l=dot(c,vec3(.3,.59,.11)); c=mix(c,vec3(l),desat); c=mix(c,c*c*(3.-2.*c),.28); c=mix(c,mix(c,vec3(l)*vec3(.72,.95,1.15),.35),xr); c=mix(c,vec3(l*1.1,l*.25,l*.2),red);
       c*=1.-vig*smoothstep(.12,.62,r2)*.72; c+=(h(v*733.)-.5)*.028; gl_FragColor=vec4(c,1.); }`,
 };
