@@ -30,7 +30,7 @@ function title() {
   closeLink(); if (game?.kind !== 'demo') demo(); audio.play('menu'); history.replaceState(null, '', location.pathname + brokerQ('?')); const d = h('p.desc', { 'aria-live': 'polite' });
   const it = (l, t, fn) => btn(l, fn, { onfocus: () => { d.textContent = t; } });
   show('title', [h('h1', { 'aria-label': 'Grim Verdict' }, h('span', {}, 'Grim'), h('span', {}, 'Verdict')), h('nav', {},
-    it('Tower', 'Six opponents, each harder than the last.', () => select('tower')),
+    it('Tower', 'Play alone. Beat all six fighters in a row, each harder than the last, to see your ending.', () => select('tower')),
     it('Versus computer', 'Pick both fighters, the stage and how hard it hits back.', () => select('cpu')),
     it('Two players, one screen', 'Plug in two controllers, or share the keyboard.', () => select('local')),
     it('Play online', 'Send a friend a link and fight from your own machines.', () => online()),
@@ -85,7 +85,7 @@ function look(i) { const c = sel.cur[i], alt = i === 1 && sel.cur[0] === c; view
 function select(mode, keep) {
   const loc = mode === 'local', net = mode === 'online'; if (!keep) sel = null; const prev = sel?.cur || [save.last, (save.last + 1 + Math.floor(Math.random() * 5)) % 6];
   sel = { mode, cur: prev, lock: [false, false], who: 0, solo: mode === 'tower', setup: false, vis: (i) => mode === 'tower' ? i === 0 : loc || net ? net ? i === link.me || sel.theirs : true : i === 0 || sel.lock[0] }; if (net) { sel.who = link.me; sel.theirs = false; link.mine = link.pick = undefined; }
-  input.slots = loc ? input.autoSlots() : ['solo', null]; hud.end(); setTouch(false); game = { kind: 'preview', s: null }; view.audio = null; view.setStage(opt.stage === 'random' ? view.stage?.id || 'court' : opt.stage); view.setFighter(0, sel.cur[0], false); view.setFighter(1, sel.cur[1], sel.cur[0] === sel.cur[1]); game.s = preview(); view.restart(); audio.play('menu'); drawSelect();
+  input.slots = loc ? input.autoSlots() : ['solo', null]; hud.end(); setTouch(false); game = { kind: 'preview', s: null }; view.audio = null; view.setStage(opt.stage === 'random' ? view.stage?.id || 'court' : opt.stage); view.setFighter(0, sel.cur[0], false); view.setFighter(1, sel.cur[1], sel.cur[0] === sel.cur[1]); game.s = preview(); view.restart(); audio.play('menu'); audio.say('Choose your fighter'); drawSelect();
 }
 function plate(i) {
   const r = ROSTER[sel.cur[i]], on = sel.vis(i), mine = sel.mode === 'online' && i === link.me, who = sel.mode === 'local' ? 'Player ' + (i + 1) : sel.mode === 'online' ? (mine ? 'You' : 'Opponent') : i ? 'Opponent' : 'You';
@@ -153,7 +153,7 @@ function announce(s) {
   const g = game, W = s.winner >= 0 ? ROSTER[s.p[s.winner].c].name : ''; let k = '';
   if (s.ph === 'intro' && s.pt >= (s.round === 1 ? 72 : 8) && s.pt < INTRO_LEN(s.round) - 4) k = 'round' + s.round; else if (s.ph === 'fight' && s.pt < 40) k = 'fight' + s.round; else if (s.ph === 'ko' && s.pt >= 50) k = 'ko' + s.round; else if (s.ph === 'finish') k = 'finish'; else if (s.ph === 'over' && s.pt >= 8) k = 'over'; else if (s.ph === 'ko' && s.result === 'time') k = 'time' + s.round;
   if (!k || g.key === k) return; g.key = k;
-  if (k.startsWith('round')) { const fin = s.need > 1 && s.p[0].wins === s.need - 1 && s.p[1].wins === s.need - 1, t = g.kind === 'practice' ? 'Practice' : fin ? 'Final round' : s.need === 1 ? 'One round' : 'Round ' + (ROUND[s.round] || s.round); hud.call(t, '', 62); audio.say(t); } else if (k.startsWith('fight')) { hud.call('Fight', 'hot', 42); audio.say('Fight', { rate: 1, pitch: 0.2 }); audio.gong(0.8); }
+  if (k.startsWith('round')) { const fin = s.p[0].wins === s.need - 1 && s.p[1].wins === s.need - 1, t = g.kind === 'practice' ? 'Practice' : fin ? 'Final round' : 'Round ' + (ROUND[s.round] || s.round); hud.call(t, '', 62); audio.say(t); } else if (k.startsWith('fight')) { hud.call('Fight', 'hot', 42); audio.say('Fight'); audio.gong(0.8); }
   else if (k.startsWith('time')) { hud.call('Time', '', 48); audio.say('Time'); } else if (k.startsWith('ko')) { if (s.winner < 0) { hud.call('Hung jury\nNo one takes the round', '', 110); audio.say('Hung jury'); } else { const clean = s.p[s.winner].hp >= maxHp(s, s.winner); hud.call(W + ' wins' + (clean ? '\nWithout a scratch' : ''), '', 110); audio.say(W + ' wins'); } }
   else if (k === 'finish') { hud.call('Pass sentence', 'hot', 100); audio.say('Pass sentence'); } else if (k === 'over') { const fin = s.result === 'finisher', r = s.winner >= 0 ? ROSTER[s.p[s.winner].c] : null; if (fin) { hud.call('Grim verdict\n' + r.finisher.name, 'hot low', 200); audio.say('Grim verdict'); audio.gong(1); } else if (r) { hud.call(W + ' wins', 'low', 170); audio.say(W + ' wins'); } }
 }
@@ -232,12 +232,14 @@ function menus() {
 }
 
 // ------------------------------------------------------------------ start-up
+const LINES = ['Round one', 'Round two', 'Round three', 'Round four', 'Round five', 'Final round', 'Fight', 'Time', 'Hung jury', 'Pass sentence', 'Grim verdict', 'Choose your fighter', 'Practice', ...ROSTER.flatMap((r) => [r.name, r.name + ' wins'])];
 async function boot() {
+  audio.preload(LINES);
   const bar = $('#load i'), set = (k) => { bar.style.transform = `scaleX(${k})`; return new Promise((r) => setTimeout(r, 0)); };
   try { view = new View($('#stage'), { quality: coarse ? 'medium' : 'high', blood: opt.blood, audio: null }); } catch (e) { console.error(e); $('#boot p').textContent = 'This game needs WebGL 2. Turn on hardware acceleration in your browser settings, or try another browser.'; $('#load').hidden = true; return; }
   view.rumble = (i, pw) => { if (game?.kind !== 'demo') input.rumble(i, pw); }; await set(0.08); await document.fonts.load('700 40px "Grenze Gotisch"').catch(() => {}); for (let i = 0; i < 6; i++) { portraits.push(view.portrait(i, 352, 432)); await set(0.1 + (i + 1) * 0.13); } view.endPortraits(); new Touch($('#touch'), input);
   applyQuality(); demo(); await set(1); last = performance.now(); requestAnimationFrame(frame); $('#load').hidden = true; const p = $('#boot p'); p.textContent = coarse ? 'Tap to start' : 'Press any button'; $('#boot').classList.add('ready');
-  const startUp = () => { if (!startUp.done) { startUp.done = true; for (const t of ['keydown', 'pointerdown']) removeEventListener(t, startUp); clearInterval(iv); input.menu.length = 0; audio.unlock(); audio.gong(0.8); $('#boot').remove(); const room = cleanCode(new URLSearchParams(location.search).get('room')); if (room.length === 5) joinRoom(room); else title(); } }; for (const t of ['keydown', 'pointerdown']) addEventListener(t, startUp); input.any = false; const iv = setInterval(() => input.any && startUp(), 50); window.__ready = true; window.__t = performance.now();
+  const startUp = () => { if (!startUp.done) { startUp.done = true; for (const t of ['keydown', 'pointerdown']) removeEventListener(t, startUp); clearInterval(iv); input.menu.length = 0; audio.unlock(); audio.gong(0.8); audio.say('Grim verdict'); $('#boot').remove(); const room = cleanCode(new URLSearchParams(location.search).get('room')); if (room.length === 5) joinRoom(room); else title(); } }; for (const t of ['keydown', 'pointerdown']) addEventListener(t, startUp); input.any = false; const iv = setInterval(() => input.any && startUp(), 50); window.__ready = true; window.__t = performance.now();
 }
 input.onConnect = (p, on) => { const k = { ps: 'PlayStation controller', xb: 'Controller', ns: 'Nintendo controller' }[padKind(p)]; toast(on ? k + ' connected' : k + ' disconnected'); input.poll(); if (!on && input.game && game.kind !== 'online') pause('A controller was disconnected.'); if (sel?.mode === 'local' && game.kind === 'preview' && !sel.setup) { input.slots = input.autoSlots(); drawSelect(); } setTouch(input.game); hud.meterLabels(); restore?.(); };
 input.onDevice = () => { if (input.game) hud.meterLabels(); else if (overlay.hidden) restore?.(); };

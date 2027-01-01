@@ -1,5 +1,6 @@
 // All sound is synthesised at runtime: no samples are downloaded.
 const rand = (a, b) => a + Math.random() * (b - a);
+const slug = (t) => t.toLowerCase().replace(/[^a-z]+/g, '-');
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
 // Each track: tempo, root note, scale steps, and 16-step patterns for drums, bass and a second voice.
@@ -22,7 +23,7 @@ export class Audio {
     const L = c.sampleRate * 2.2, ir = c.createBuffer(2, L, c.sampleRate); for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); for (let i = 0; i < L; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3.2); }
     this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.34; this.rev.connect(rg); rg.connect(comp);
     const ws = (this.shape = c.createWaveShaper()), cv = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = i / 256 - 1; cv[i] = Math.tanh(x * 3.2); } ws.curve = cv; ws.connect(this.sfx);
-    this.set(this.o); if (this.want) { const w = this.want; this.want = null; this.play(w); }
+    this.set(this.o); this.decode(); if (this.want) { const w = this.want; this.want = null; this.play(w); }
   }
   set(o) { Object.assign(this.o, o); if (!this.ctx) return; const t = this.ctx.currentTime; this.sfx.gain.setTargetAtTime(this.o.sfx, t, 0.02); this.mus.gain.setTargetAtTime(this.o.music * 0.8, t, 0.05); }
 
@@ -70,10 +71,15 @@ export class Audio {
   ui(k = 'move') { if (k === 'move') this.noise({ f: 1900, q: 5, d: 0.03, v: 0.12 }); else if (k === 'ok') { this.metal(262, 0.5, 0.1, 0, 0.5); this.tone({ f: 120, to: 60, d: 0.12, v: 0.35 }); } else if (k === 'back') this.tone({ f: 200, to: 90, d: 0.1, v: 0.2, type: 'triangle' }); else if (k === 'lock') { this.gong(0.5); this.hit(2); } }
 
   // ---------------------------------------------------------------- announcer
-  say(text, { rate = 0.82, pitch = 0.1 } = {}) {
-    if (!this.o.voice || !this.ctx || !window.speechSynthesis || !this.o.sfx) return; const u = new SpeechSynthesisUtterance(text);
-    this.vo ??= (() => { const v = speechSynthesis.getVoices().filter((q) => /^en/i.test(q.lang)); return v.find((q) => /daniel|male|george|arthur|fred|google uk english male/i.test(q.name) && !/female/i.test(q.name)) || v[0]; })() || undefined;
-    if (this.vo) u.voice = this.vo; u.rate = rate; u.pitch = pitch; u.volume = Math.min(1, this.o.sfx + 0.15); speechSynthesis.cancel(); speechSynthesis.speak(u);
+  // Recorded lines in audio/announcer. A line that has not finished loading is spoken as soon as it arrives, unless it is stale.
+  preload(lines) { this.clips ??= new Map(); for (const t of lines) { const k = slug(t); if (!this.clips.has(k)) this.clips.set(k, { raw: fetch(`audio/announcer/${k}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null), buf: null }); } if (this.ctx) this.decode(); }
+  decode() { for (const q of this.clips?.values() || []) if (!q.job) q.job = q.raw.then((a) => a && this.ctx.decodeAudioData(a)).then((b) => { q.buf = b; if (b && q.due && performance.now() - q.due < 1200) this.speak(b); q.due = 0; }).catch(() => {}); }
+  say(text) { if (!this.o.voice || !this.ctx || !this.o.sfx) return; const q = this.clips?.get(slug(text)); if (!q) return; if (q.buf) this.speak(q.buf); else q.due = performance.now(); }
+  speak(buf) {
+    const c = this.ctx, t = c.currentTime; if (this.voice) { const v = this.voice; v.g.gain.setTargetAtTime(0, t, 0.02); v.s.stop(t + 0.1); }
+    const s = c.createBufferSource(), g = this.out(0, 0.22); s.buffer = buf; g.gain.value = 1.5; s.connect(g); s.start(t); this.voice = { s, g }; s.onended = () => { if (this.voice?.s === s) this.voice = null; };
+    // The music steps back while he speaks.
+    const m = this.mus.gain, full = this.o.music * 0.8; m.cancelScheduledValues(t); m.setTargetAtTime(full * 0.35, t, 0.04); m.setTargetAtTime(full, t + Math.max(0.3, buf.duration - 0.35), 0.25);
   }
 
   // ---------------------------------------------------------------- music
