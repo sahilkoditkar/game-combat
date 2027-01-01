@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Grim Verdict</title>
+<meta name="description" content="A one-on-one fighting game in the browser. Fight the computer, a friend beside you, or a friend online. Keyboard, controller and touch.">
+<meta name="theme-color" content="#0b090b">
+<meta property="og:title" content="Grim Verdict">
+<meta property="og:description" content="No plea, no pardon, no appeal. Fight the computer or a friend, in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18' fill='%23b4231c'/%3E%3Cpath d='M11 14h18M20 10v19M14 14l-4 9h8zM26 14l-4 9h8zM15 30h10' fill='none' stroke='%23f3e6cf' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/grenze-gotisch.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/sofia-xcond.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="vendor/three.bundle.js">
+<link rel="modulepreload" href="vendor/peerjs.bundle.js">
+<link rel="modulepreload" href="js/render/view.js">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="stage" aria-label="Fight"></canvas>
+<div id="hud" hidden></div>
+<div id="touch" hidden></div>
+<button id="pauseB" type="button" aria-label="Pause"><svg viewBox="0 0 16 16"><path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg></button>
+<div id="overlay" hidden></div>
+<main id="screen" hidden></main>
+<div id="toast" role="status"></div>
+<div id="boot"><h1 aria-label="Grim Verdict"><span>Grim</span><span>Verdict</span></h1><div id="load"><i></i></div><p role="status">Loading</p></div>
+<noscript><p style="position:fixed;inset:40% 10% auto;color:#ece3d0;z-index:99">Grim Verdict needs JavaScript to run.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
