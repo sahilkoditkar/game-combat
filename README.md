@@ -40,7 +40,7 @@ There is no build step. The site is plain HTML, CSS and JavaScript modules, and 
 - `js/rollback.js` keeps two online players in step. Each side runs the simulation at once and rewinds if a guess about the other player was wrong.
 - `js/net.js` connects the players directly with WebRTC. The public [PeerJS](https://peerjs.com) server only introduces them. Some strict office or mobile networks block direct connections.
 - `js/render/` builds every fighter, stage and effect in code with [three.js](https://threejs.org). There are no model or texture files.
-- `js/audio.js` synthesises every sound and the music.
+- `js/audio.js` synthesises the sound effects and music. The announcer's lines are recordings in `audio/announcer/`, generated with Google's Gemini text-to-speech.
 
 ## Run it on your computer
 
