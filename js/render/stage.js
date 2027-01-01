@@ -92,7 +92,7 @@ function court(st) {
   for (const [x, , z] of pp) { const b = banner(1.5, 4.6, new T.MeshStandardMaterial({ map: bt, side: T.DoubleSide, alphaTest: 0.5, roughness: 0.9 })); b.m.position.set(x, 7.6, z + 0.62); g.add(b.m); U.push(b.up); }
   brazier(st, -7.1, -3.0, 0xff7a2a); brazier(st, 7.1, -3.0, 0xff7a2a);
   U.push((t, fx) => { if (R() < 0.22) fx.p.add({ x: rr(-9, 9), y: rr(3, 6), z: rr(-5, 2.5), vx: rr(-0.006, 0.002), vy: -rr(0.004, 0.01), r: 0.5, g: 0.45, b: 0.42, a: 0.5, solid: 0.8, kind: 5, s0: rr(0.01, 0.028), s1: 0.01, life: 500, rot: R() * 6, vr: rr(-0.06, 0.06), floor: 1, in: 30 }); });
-  st.lights([0x3a4568, 0x1c100c, 0.5], [0xffe9d2, 2.5, 3.0, 5.6, 5.0], [[0x7f9dff, 3.0, -5, 4, -6], [0xff7a34, 2.6, 6, 3, -5]]); st.rim = [0.22, 0.28, 0.46]; st.exp = 1.0;
+  st.lights([0x3a4568, 0x1c100c, 0.5], [0xffe9d2, 2.5, 3.0, 5.6, 5.0], [[0x7f9dff, 3.0, -5, 4, -6], [0xff7a34, 2.6, 6, 3, -5], [0xffeede, 0.7, 1.5, 1.4, 7]]); st.rim = [0.22, 0.28, 0.46]; st.exp = 1.0;
 }
 
 // ================================================================ THE FOUNDRY
@@ -125,7 +125,7 @@ function foundry(st) {
   // Pipes
   const pi = []; for (const [y, z] of [[10.2, -10], [9.3, -10.3]]) pi.push(place(cyl(0.3, 0.3, 44, 12), [0, y, z], [0, 0, 90])); for (const x of [-12, -3, 3.4, 12]) pi.push(place(cyl(0.34, 0.34, 20, 12), [x, 5, -12])); g.add(new T.Mesh(merge(pi), rust));
   U.push((t, fx) => { if (R() < 0.75) fx.p.add({ x: rr(-10, 10), y: rr(-0.6, 0.4), z: rr(-7, -3), vx: rr(-0.008, 0.008), vy: rr(0.012, 0.034), r: 5, g: 1.6, b: 0.3, s0: rr(0.01, 0.024), s1: 0.003, life: rr(120, 260), drag: 0.998, fade: 0.5 }); if (R() < 0.1) fx.p.add({ x: rr(-8, 8), y: -0.4, z: rr(-7, -4), vx: rr(-0.004, 0.004), vy: 0.014, r: 0.16, g: 0.06, b: 0.03, a: 0.28, solid: 0.7, kind: 2, s0: 0.5, s1: 1.9, life: 160, rot: R() * 6, vr: 0.004, in: 20 }); });
-  st.lights([0x46352e, 0x5a1a06, 0.55], [0xffe2c4, 2.4, -3.0, 5.6, 5.0], [[0xff5a1c, 3.4, -5, 2.2, -6], [0x7fa6ff, 2.6, 5, 4, -5]]); st.rim = [0.42, 0.18, 0.08]; st.exp = 1.0;
+  st.lights([0x46352e, 0x5a1a06, 0.55], [0xffe2c4, 2.4, -3.0, 5.6, 5.0], [[0xff5a1c, 3.4, -5, 2.2, -6], [0x7fa6ff, 2.6, 5, 4, -5], [0xffe9d8, 1.3, -1.5, 1.4, 7]]); st.rim = [0.42, 0.18, 0.08]; st.exp = 1.0;
 }
 
 // ================================================================ HOLLOW BRIDGE
@@ -154,7 +154,7 @@ function bridge(st) {
   let fl2 = 0, next = 4; U.push((t) => { if (t > next) { fl2 = 1; next = t + rr(5, 13); st.onThunder?.(); } fl2 *= 0.9; const k = fl2 * (0.6 + 0.4 * Math.sin(t * 70)); st.sky.material.uniforms.fl.value = k * 1.2; st.rims[1].intensity = 3.1 + k * 9; });
   const mist = canvasTex(256, 64, (c, w, h) => { const z = rng(2); for (let i = 0; i < 50; i++) { const x = 30 + z() * (w - 60), y = 20 + z() * 24, s = 8 + z() * 22, k = c.createRadialGradient(x, y, 0, x, y, s); k.addColorStop(0, 'rgba(255,255,255,.14)'); k.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = k; c.fillRect(0, 0, w, h); } });
   for (let i = 0; i < 6; i++) { const m = new T.Mesh(new T.PlaneGeometry(22, 4), new T.MeshBasicMaterial({ map: mist, transparent: true, opacity: 0.35, color: 0x6fa3a6, depthWrite: false, fog: false })); m.position.set(0, -1.5 + i * 0.4, -4.5 - i * 1.6); g.add(m); U.push((t) => { m.position.x = Math.sin(t * 0.07 + i * 2) * 7; }); }
-  st.lights([0x50737c, 0x0c161a, 0.6], [0xeaf4ff, 2.4, 2.8, 5.6, 5.0], [[0x4affc0, 2.6, -6, 3.2, -5], [0x8db4ff, 3.1, 5, 4.4, -6]]); st.rim = [0.14, 0.34, 0.33]; st.exp = 1.02;
+  st.lights([0x50737c, 0x0c161a, 0.6], [0xeaf4ff, 2.4, 2.8, 5.6, 5.0], [[0x4affc0, 2.6, -6, 3.2, -5], [0x8db4ff, 3.1, 5, 4.4, -6], [0xf2f6ff, 0.7, 1.5, 1.4, 7]]); st.rim = [0.14, 0.34, 0.33]; st.exp = 1.02;
 }
 
 const BUILD = { court, foundry, bridge };

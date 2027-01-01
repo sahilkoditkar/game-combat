@@ -1,7 +1,7 @@
 // Costumes. Each look returns proportions, sculpted materials and the geometry that dresses the rig.
 import * as T from '../../vendor/three.bundle.js';
-import { bodyTex, canvasTex, headGeo, grainTex, weaveTex, place, shell, lathe, horn, rbox, blob, ring, cyl, merge, lerp, rng, clamp, smooth } from './rig.js';
-import { Relief, torsoMuscle, armMuscle, legMuscle, foldRelief, crushRelief, wrapRelief, groove, hammerTex } from './relief.js';
+import { bodyTex, canvasTex, headGeo, grainTex, weaveTex, place, shell, lathe, horn, rbox, ring, cyl, merge, lerp, rng, clamp, smooth } from './rig.js';
+import { Relief, armMuscle, foldRelief, crushRelief, wrapRelief, groove, hammerTex } from './relief.js';
 
 const TY = [0.855, 1.575], AY = [0.865, 1.496], LY = [0.065, 1.01];
 const TG = 0.98, AG = 0.34, LG = 0.5; // average girths, in metres
@@ -64,23 +64,21 @@ function hoodGeo({ w = 0.115, h = 0.165, front = 0.1, back = -0.155, peak = 0.04
 function hoodMat(rig, c, seed = 1, o = {}) { const R = new Relief(0, 1, 1, 256, 256), q = rng(seed); for (let i = 0; i < 22; i++) { const a = (q() - 0.5) * 340, y = q() * 0.5; R.s([[a, y + 0.55], [a * 0.8, y + 0.25], [a * 0.55, y]], 0.02 + q() * 0.035, 0.009); } R.noise(0.0022, 4, seed); return rig.mat({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); R.shade(g, 0.3); }), normalMap: R.normalMap(0.9), roughness: 0.95, rim: 0.45, ...o }); }
 // Cloth trousers and sleeves.
 const trouser = (rig, c, { seed = 1, knee = 1, amp = 0.0065, paint, extra, ...o } = {}) => sculpt(rig, LY, LG, (g, fx, fy, w, h) => { flat(c)(g, fx, fy, w, h); paint?.(g, fx, fy, w, h); }, (R) => { foldRelief(R, { y0: 0.5, y1: 1.0, n: 24, amp, r: 0.012, lean: 26, seed }); foldRelief(R, { y0: 0.34, y1: 0.58, n: 14, amp: amp * 0.8, r: 0.01, lean: 34, seed: seed + 1 }); crushRelief(R, { y: 0.49, span: 0.15, n: 7, amp: amp * knee, r: 0.01, seed }); crushRelief(R, { y: 0.9, span: 0.06, n: 3, amp: amp * 0.8, r: 0.009, seed: seed + 4, at: 0, arc: 150 }); R.noise(0.0008, 5, seed); extra?.(R); }, { rim: 0.5, ...o }, { seed, grime: 0.5, ao: 0.5 });
-const sleeve = (rig, side, c, { seed = 1, amp = 0.005, paint, extra, ...o } = {}) => sculpt(rig, AY, AG, (g, fx, fy, w, h) => { flat(c)(g, fx, fy, w, h); paint?.(g, fx, fy, w, h); }, (R) => { armMuscle(R, side, 0.35); foldRelief(R, { y0: 1.12, y1: 1.47, n: 15, amp, r: 0.009, lean: 40, seed }); foldRelief(R, { y0: 0.9, y1: 1.15, n: 12, amp: amp * 0.8, r: 0.008, lean: 40, seed: seed + 3 }); crushRelief(R, { y: 1.14, span: 0.12, n: 7, amp, r: 0.008, seed, at: 0, arc: 150 }); R.noise(0.0007, 4, seed); extra?.(R); }, { rim: 0.5, ...o }, { w: 256, seed, grime: 0.45, ao: 0.5 });
-const bareArm = (rig, side, c, k, o = {}, paint) => sculpt(rig, AY, AG, (g, fx, fy, w, h) => { flesh(g, w, h, c, 3); paint?.(g, fx, fy, w, h); }, (R) => { armMuscle(R, side, k); R.noise(0.0004, 5, 2); }, { roughness: 0.5, ...o }, { w: 256, seed: 5, grime: 0.18, ao: 1.05 });
+const sleeve = (rig, side, c, { seed = 1, amp = 0.005, paint, extra, ...o } = {}) => sculpt(rig, AY, AG, (g, fx, fy, w, h) => { flat(c)(g, fx, fy, w, h); paint?.(g, fx, fy, w, h); }, (R) => { foldRelief(R, { y0: 1.12, y1: 1.47, n: 15, amp, r: 0.009, lean: 40, seed }); foldRelief(R, { y0: 0.9, y1: 1.15, n: 12, amp: amp * 0.8, r: 0.008, lean: 40, seed: seed + 3 }); crushRelief(R, { y: 1.14, span: 0.12, n: 7, amp, r: 0.008, seed, at: 0, arc: 150 }); R.noise(0.0007, 4, seed); extra?.(R); }, { rim: 0.5, ...o }, { w: 256, seed, grime: 0.45, ao: 0.5 });
 
 // ================================================================ ORRIN
 function orrin(alt) {
-  const robe = alt ? '#3d4f74' : '#a8660f', robeD = alt ? '#1b2233' : '#35261a', trim = alt ? '#c9d2e4' : '#f0c868', skin = alt ? '#8a5a3c' : '#a56a42', bronze = alt ? 0x9aa4b4 : 0xc08a40, hood = alt ? '#1c2538' : '#3d220b';
+  const robe = alt ? '#3d4f74' : '#a8660f', robeD = alt ? '#1b2233' : '#35261a', trim = alt ? '#c9d2e4' : '#f0c868', skin = alt ? 0x6e4a38 : 0x96664a, bronze = alt ? 0x9aa4b4 : 0xc08a40, hood = alt ? '#1c2538' : '#3d220b';
   return {
-    baggy: 1, cuffY: 0.4, noCuff: true,
-    build: { sh: 0.226, chest: 1.14, arm: 1.16, fore: 1.06, leg: 1.12, calf: 1.02, waist: 1.0, depth: 1.08, jaw: 1.1, neck: 1.14, boot: 1.04 },
+    body: 'man', head: 'orrin', skin: { tone: skin }, fit: { leg: { off: 0.014, puff: 0.012 }, armL: { off: 0.011 } },
+    jaw: 0.55, build: { sh: 0.222, chest: 1.06, arm: 1.12, fore: 1.06, leg: 1.1, calf: 1.02, waist: 1.02, depth: 1.05, neck: 1.1, boot: 1.04, hand: 1.06 },
     mats: (rig) => ({
-      torso: sculpt(rig, TY, TG, (g, fx, fy, w, h) => flesh(g, w, h, skin, 4), (R) => torsoMuscle(R, 1.15).noise(0.0004, 5, 3), { roughness: 0.48 }, { seed: 4, grime: 0.15 }),
-      armR: bareArm(rig, 1, skin, 1.15), armL: sleeve(rig, -1, robe, { seed: 9, amp: 0.0065 }), hand: rig.mat({ color: skin, roughness: 0.55, bumpMap: grainTex(), bumpScale: 0.35 }),
+      armL: sleeve(rig, -1, robe, { seed: 9, amp: 0.0065 }),
       leg: trouser(rig, robeD, { seed: 2, amp: 0.008, extra: (R) => wrapRelief(R, { y0: 0.065, y1: 0.43, n: 9, amp: 0.005 }), paint: (g, fx, fy, w, h) => { g.fillStyle = '#9b8360'; g.fillRect(0, fy(0.43), w, h); } }),
-      head: rig.mat({ color: 0x140c06, roughness: 0.9 }), boot: leather(rig, 0x3a2312),
+      boot: leather(rig, 0x3a2312),
     }),
     dress: (rig) => {
-      const br = metal(rig, bronze, { roughness: 0.3 }), dark = metal(rig, 0x3a2a18, { roughness: 0.55 }), eye = glow(rig, alt ? 0x9fd0ff : 0xffa030, 6), rope = cloth(rig, null, { color: 0x9a7c4c }), lea = leather(rig, 0x3b2210);
+      const br = metal(rig, bronze, { roughness: 0.3 }), dark = metal(rig, 0x3a2a18, { roughness: 0.55 }), eye = glow(rig, alt ? 0x9fd0ff : 0xff9a28, 1.5), rope = cloth(rig, null, { color: 0x9a7c4c }), lea = leather(rig, 0x3b2210);
       const edge = cloth(rig, null, { color: hex(trim), roughness: 0.55, metalness: 0.35 });
       // Robe thrown over the left shoulder
       const rb = sculpt(rig, TY, TG, flat(robe), (R) => { const q = rng(7); for (let i = 0; i < 26; i++) { const o = (q() - 0.3) * 0.36; R.s([[-150 + q() * 40, 1.52 - o * 0.5], [-70, 1.42 - o], [0, 1.24 - o], [70, 1.05 - o]], 0.01 + q() * 0.012, 0.008 * (q() > 0.35 ? 1 : -0.9)); R.s([[150 + q() * 40, 1.45 - o * 0.5], [210, 1.36 - o], [110, 1.02 - o]], 0.01 + q() * 0.01, 0.007 * (q() > 0.35 ? 1 : -0.9)); } R.noise(0.0008, 5, 2); }, { bare: true, rim: 0.5 }, { seed: 5, grime: 0.3, ao: 0.45 });
@@ -88,15 +86,11 @@ function orrin(alt) {
       rig.patch('torso', rb, { y0: 0.87, y1: 1.535, off: 0.014, puff: 0.006, keep: (a, y) => (line(a) - y) * 0.75, trim: { w: 0.02, th: 0.004, mat: edge, off: 0.002 } });
       // Hood and death mask
       const [hg, he] = hoodGeo({ front: 0.092, peak: 0.05, w: 0.118 }); rig.add('head', hg, hoodMat(rig, hood, 3)); rig.add('head', he, edge);
-      rig.add('chest', place(lathe([[0.088, 0.3], [0.118, 0.268], [0.172, 0.222], [0.2, 0.18], [0.196, 0.176], [0.16, 0.21], [0.1, 0.25]], 44), [-0.02, 0, 0], [0, 0, 5], [0.84, 1, 1.02]), hoodMat(rig, hood, 8)); rig.add('chest', place(ring(0.199, 0.006, 360, 44), [-0.02, 0.178, 0], [90, 5, 0], [0.84, 1.02, 1]), edge);
-      rig.add('head', headGeo(1.1, 0, { off: 0.011, k: 1.6, seg: 110, keep: (x, y) => x + 0.012 - Math.max(0, y) * 0.3 }), br);
-      for (const s of [-1, 1]) {
-        rig.add('head', place(rbox(0.012, 0.0085, 0.032, 0.003), [0.1235, 0.104, s * 0.034], [s * -14, s * 20, 0]), eye);
-        rig.add('head', place(rbox(0.016, 0.011, 0.05, 0.004), [0.128, 0.126, s * 0.032], [s * -18, s * 18, 0]), dark);
-        for (let i = 0; i < 4; i++) rig.add('head', place(rbox(0.008, 0.05 - i * 0.006, 0.0045, 0.0015), [0.1345 - i * i * 0.0022, 0.026, s * (0.006 + i * 0.0125)], [0, s * (6 + i * 9), -6]), dark);
-        for (let i = 0; i < 3; i++) rig.add('head', place(rbox(0.006, 0.004, 0.034, 0.0015), [0.118 - i * 0.004, 0.066 - i * 0.012, s * 0.056], [s * 20, s * 44, 0]), dark);
-      }
-      rig.add('head', place(rbox(0.012, 0.075, 0.012, 0.004), [0.133, 0.165, 0], [0, 0, 14]), br);
+      const cowl = hoodMat(rig, hood, 8); rig.mantle(cowl, { w: 0.011, mat: edge, off: 0.002 }, { y: 1.405, off: 0.026, dip: 0.02 }); rig.mask(cowl, (x, y) => Math.max(-0.05 - y, Math.min(-0.012 - x - y * 0.2, 0.06 - y)), { off: 0.014, res: 0.011 });
+      // Bronze jaw with a grille, and a brow plate; the eyes between them are his own
+      const jaw = (x, y, z) => Math.min(0.05 + Math.max(0, Math.abs(z) - 0.022) * 0.55 - y, y + 0.062, x - 0.012); rig.mask(br, jaw, { off: 0.0065, trim: { w: 0.0055, mat: dark, off: 0.0015 } });
+      for (let i = -3; i <= 3; i++) rig.add('head', place(rbox(0.006, 0.034 - Math.abs(i) * 0.003, 0.0045, 0.0015), [0.1625 - i * i * 0.0011, 0.008, i * 0.0098], [0, i * -9, -5]), dark);
+      rig.mask(br, (x, y, z) => { const A = Math.abs(z); return Math.min(y - 0.132 + Math.max(0, 0.016 - A) * 2.2 - A * 0.12, 0.176 - y - A * 0.15 + Math.max(0, 0.02 - A) * 1.6, x - 0.02); }, { off: 0.006, trim: { w: 0.005, mat: dark, off: 0.0015 } }); rig.eyes(eye);
       // Bell halo
       for (const [r, t] of [[0.25, 0.013], [0.222, 0.0055], [0.276, 0.0055]]) rig.add('chest', place(ring(r, t, 360, 52), [-0.2, 0.35, 0], [0, 90, 0]), br);
       for (let i = 0; i < 11; i++) { const a = (-40 + i * 26) * Math.PI / 180; rig.add('chest', place(lathe([[0, 0.03], [0.014, 0.028], [0.019, 0.006], [0.029, -0.014], [0.027, -0.016], [0, -0.01]], 14), [-0.2, 0.35 + Math.sin(a) * 0.305, Math.cos(a) * 0.305], [a * 57.3 - 90, 0, 0], 1.3), br); }
@@ -128,18 +122,16 @@ function orrin(alt) {
 
 // ================================================================ SABLE
 function sable(alt) {
-  const ink = alt ? '#23070d' : '#0e0a1c', sheen = alt ? '#c02c40' : '#6a48e6', pale = '#cdbfcb', eyeC = alt ? 0xff4a4a : 0xa98cff;
+  const ink = alt ? '#23070d' : '#0e0a1c', sheen = alt ? '#c02c40' : '#6a48e6', pale = alt ? 0xc2a096 : 0xbca09c, eyeC = alt ? 0xff4a4a : 0xa98cff;
   return {
-    noCuff: true,
-    build: { fem: 1, sh: 0.168, hip: 0.09, chest: 0.87, waist: 0.78, hips: 1.04, arm: 0.86, fore: 0.88, leg: 1.04, calf: 0.97, pointy: 0.9, boot: 0.98, finger: 1.35, neck: 0.92 },
+    body: 'woman', head: 'sable', skin: { tone: pale }, hair: { tint: 0x9a94c0 }, iron: { torso: 5, legL: 1, legR: 1, armL: 1, armR: 1 }, fit: { leg: { off: 0.0035 } },
+    jaw: 0.12, build: { fem: 1, sh: 0.168, hip: 0.09, chest: 1, waist: 0.96, hips: 1, depth: 1, arm: 1, fore: 1, leg: 1, calf: 1, pointy: 0.9, boot: 0.92, neck: 1 },
     mats: (rig) => {
       const lac = { physical: 1, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.16, metalness: 0.1, rim: 1.3 };
-      const arm = (side) => sculpt(rig, AY, AG, (g, fx, fy, w, h) => { flesh(g, w, h, pale, 6, 'rgba(120,70,130,.14)'); const r = rng(8); g.fillStyle = ink; g.fillRect(0, fy(1.1), w, h); for (let x = 0; x < w; x += 9) { const d = 30 + r() * 110; g.beginPath(); g.ellipse(x, fy(1.1), 5 + r() * 4, d, 0, 0, 7); g.fill(); } }, (R) => armMuscle(R, side, 0.55), { ...lac, clearcoat: 0.35 }, { w: 256, grime: 0.08 });
       return {
-        torso: sculpt(rig, TY, TG, (g, fx, fy, w, h) => { flesh(g, w, h, pale, 7, 'rgba(120,70,130,.14)'); g.fillStyle = ink; g.fillRect(0, fy(1.3), w, h); const r = rng(5); for (let i = 0; i < 70; i++) { g.beginPath(); g.ellipse(r() * w, fy(1.3), 2 + r() * 7, 10 + r() * 60, 0, 0, 7); g.fill(); } }, (R) => { torsoMuscle(R, 0.6, 1); R.both([[4, 1.452], [60, 1.475]], 0.009, 0.004); }, { roughness: 0.42 }, { seed: 9, grime: 0.1 }),
-        armR: arm(1), armL: arm(-1), hand: rig.mat({ color: ink, ...lac }),
-        leg: sculpt(rig, LY, LG, (g, fx, fy, w, h) => { flat(ink)(g, fx, fy, w, h); g.fillStyle = pale; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(fx(s * 92), fy(0.79), 34, 52, 0, 0, 7); g.fill(); } g.strokeStyle = sheen; g.lineWidth = 2; g.globalAlpha = 0.8; for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(fx(s * 75), fy(0.87 - i * 0.04)); g.lineTo(fx(s * 109), fy(0.85 - i * 0.04)); g.moveTo(fx(s * 109), fy(0.87 - i * 0.04)); g.lineTo(fx(s * 75), fy(0.85 - i * 0.04)); g.stroke(); } g.globalAlpha = 1; }, (R) => { legMuscle(R, 0.6); foldRelief(R, { y0: 0.52, y1: 0.98, n: 12, amp: 0.0024, r: 0.007, seed: 5 }); }, lac, { grime: 0.08 }),
-        head: rig.mat({ color: pale, roughness: 0.5 }), boot: rig.mat({ color: ink, ...lac }),
+        hand: rig.mat({ color: ink, ...lac }),
+        leg: sculpt(rig, LY, LG, (g, fx, fy, w, h) => { flat(ink)(g, fx, fy, w, h); g.strokeStyle = sheen; g.lineWidth = 2; g.globalAlpha = 0.8; for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(fx(s * 75), fy(0.87 - i * 0.04)); g.lineTo(fx(s * 109), fy(0.85 - i * 0.04)); g.moveTo(fx(s * 109), fy(0.87 - i * 0.04)); g.lineTo(fx(s * 75), fy(0.85 - i * 0.04)); g.stroke(); } g.globalAlpha = 1; }, (R) => { foldRelief(R, { y0: 0.52, y1: 0.98, n: 12, amp: 0.0024, r: 0.007, seed: 5 }); }, lac, { grime: 0.08 }),
+        boot: rig.mat({ color: ink, ...lac }),
       };
     },
     dress: (rig) => {
@@ -149,19 +141,16 @@ function sable(alt) {
       const cor = sculpt(rig, TY, TG, (g, fx, fy, w, h) => { flat(ink)(g, fx, fy, w, h); g.strokeStyle = sheen; g.globalAlpha = 0.5; g.lineWidth = 2; for (let a = -165; a < 180; a += 30) { g.beginPath(); g.moveTo(fx(a * 1.02), fy(1.4)); g.quadraticCurveTo(fx(a * 0.9), fy(1.15), fx(a), fy(0.95)); g.stroke(); } g.globalAlpha = 1; }, (R) => { for (let a = -165; a < 180; a += 30) R.s([[a * 1.02, 1.42], [a * 0.9, 1.15], [a, 0.94]], 0.006, 0.0042, { taper: 0 }); for (let i = 0; i < 8; i++) { const y = 1.27 - i * 0.03; R.s([[-5, y], [5, y - 0.018]], 0.004, 0.004).s([[5, y], [-5, y - 0.018]], 0.004, 0.004); } R.noise(0.0006, 2, 3); }, { physical: 1, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1, metalness: 0.25, bare: true }, { grime: 0.05 });
       rig.patch('torso', cor, { y0: 0.975, y1: 1.41, off: 0.011, keep: (a, y) => { const A = Math.abs(a); const top = A < 100 ? 1.318 + 0.062 * Math.exp(-Math.pow((A - 34) / 17, 2)) + 0.03 * smooth(50, 95, A) : 1.348 - 0.05 * smooth(100, 170, A), bot = 0.985 + 0.035 * smooth(0, 90, A) - 0.03 * Math.exp(-(A * A) / 200); return Math.min(top - y, y - bot) * 0.85; }, trim: { w: 0.008, mat: line } });
       // Porcelain face
-      rig.add('head', headGeo(1, 1, { off: 0.0085, k: 0.85, seg: 110, keep: (x, y) => x - 0.012 - Math.max(0, y) * 0.28 }), por);
-      for (const s of [-1, 1]) { rig.add('head', place(new T.SphereGeometry(0.0185, 16, 12), [0.1135, 0.105, s * 0.034], [s * 16, 0, 0], [0.4, 0.5, 1.1]), blk); rig.add('head', place(new T.SphereGeometry(0.0095, 12, 10), [0.121, 0.105, s * 0.034], [s * 16, 0, 0], [0.4, 0.45, 1.3]), eye); rig.add('head', place(rbox(0.005, 0.004, 0.04, 0.0015), [0.123, 0.128, s * 0.036], [s * -14, s * 18, 0]), blk); }
-      rig.add('head', merge([place(rbox(0.005, 0.075, 0.008, 0.002), [0.1225, 0.066, 0.036], [0, -18, 3]), place(rbox(0.005, 0.045, 0.006, 0.002), [0.1245, 0.08, 0.026], [0, -12, 4]), place(rbox(0.006, 0.0055, 0.022, 0.002), [0.1395, 0.033, 0]), place(rbox(0.005, 0.022, 0.007, 0.002), [0.138, 0.024, 0.003])]), blk);
-      // Hair, bun and brush pins
-      const hg = headGeo(1, 1, { off: 0.016, k: 0, seg: 90, keep: (x, y) => Math.min(0.034 + y * 0.42 - x, y + 0.075) }); rig.add('head', hg, blk);
-      for (const s of [-1, 1]) rig.add('head', horn([[0.055, 0.205, s * 0.03], [0.075, 0.13, s * 0.088], [0.055, 0.05, s * 0.092], [0.05, -0.05, s * 0.08]], 0.014, 0.003, 8, 18), blk);
-      rig.add('head', place(new T.SphereGeometry(0.066, 20, 16), [-0.085, 0.228, 0], [0, 0, 0], [1, 0.9, 1.1]), blk); rig.add('head', place(ring(0.05, 0.008), [-0.066, 0.2, 0], [0, 50, 90]), line);
-      for (const [a, l] of [[-58, 0.28], [-22, 0.35], [22, 0.35], [58, 0.28]]) { const o = [-0.095, 0.225, 0], e = [a, 0, 30]; rig.add('head', place(place(cyl(0.0055, 0.0055, l, 8), [0, l / 2, 0]), o, e), gold); rig.add('head', place(merge([place(new T.ConeGeometry(0.016, 0.07, 12), [0, l + 0.032, 0]), place(cyl(0.01, 0.01, 0.024, 10), [0, l - 0.01, 0])]), o, e), blk); rig.add('head', place(place(ring(0.011, 0.003), [0, l - 0.024, 0], [90, 0, 0]), o, e), line); }
+      const low = (x, y, z) => Math.min(0.055 + Math.max(0, Math.abs(z) - 0.02) * 0.5 - y, y + 0.045 - Math.abs(z) * 0.2, x - 0.018); rig.mask(por, low, { off: 0.0045, trim: { w: 0.004, mat: blk, off: 0.0005 } });
+      const ink2 = rig.mat({ color: lit(ink, 0.6), roughness: 0.42, rim: 0.5 }); rig.mask(ink2, (x, y, z) => { const A = Math.abs(z); return Math.min(0.0135 - Math.abs(y - 0.104 - (A - 0.03) * 0.22) - Math.max(0, A - 0.04) * 0.2, Math.hypot(y - 0.1, (A - 0.033) * 0.62) - 0.0085, A - 0.008, x - 0.04); }, { off: 0.0009, skirt: false, res: 0.004, cover: false }); rig.eyes(glow(rig, eyeC, 1.1), 0.0052);
+      rig.mask(ink2, (x, y, z) => Math.min(0.0016 + Math.max(0, 0.02 - Math.abs(z)) * 0.14 - Math.abs(y - 0.02), 0.024 - Math.abs(z), x - 0.1), { off: 0.0054, skirt: false, res: 0.003, cover: false }); rig.mask(ink2, (x, y, z) => Math.min(0.0022 - Math.abs(z - 0.034), 0.05 - y, y + 0.02, x - 0.06), { off: 0.0054, skirt: false, res: 0.003, cover: false });
+      // Brush pins through the bun
+      for (const [a, l] of [[-58, 0.28], [-22, 0.35], [22, 0.35], [58, 0.28]]) { const o = [-0.15, 0.165, 0], e = [a, 0, 30]; rig.add('head', place(place(cyl(0.0055, 0.0055, l, 8), [0, l / 2, 0]), o, e), gold); rig.add('head', place(merge([place(new T.ConeGeometry(0.016, 0.07, 12), [0, l + 0.032, 0]), place(cyl(0.01, 0.01, 0.024, 10), [0, l - 0.01, 0])]), o, e), blk); rig.add('head', place(place(ring(0.011, 0.003), [0, l - 0.024, 0], [90, 0, 0]), o, e), line); }
       // High collar with a lit edge
       rig.add('chest', place(lathe([[0.078, 0.0], [0.094, 0.05], [0.13, 0.135], [0.126, 0.137], [0.086, 0.045]], 34, 112, 428), [-0.014, 0.205, 0], [0, 0, 10]), blk); rig.add('chest', place(ring(0.128, 0.0045, 316, 44), [-0.038, 0.339, 0], [90, 10, 22], [1, 1, 1]).rotateY(0), line);
-      for (const s of ['L', 'R']) { const k = s === 'R' ? 1 : -1; pauldron(rig, s, [blk], line, { n: 3, r: 0.082, h: 0.07, drop: 0.035, shrink: 0.007 }); rig.add('arm' + s, horn([[0, 0.05, k * 0.04], [-0.02, 0.12, k * 0.1], [-0.08, 0.2, k * 0.11]], 0.026), blk); rig.add('fore' + s, horn([[-0.03, -0.18, 0], [-0.07, -0.08, 0], [-0.14, 0.07, 0]], 0.025), blk); rig.patch('arm' + s, blk, { y0: 0.905, y1: 1.085, a0: 70, a1: 290, off: 0.01, keep: (a, y) => y - 0.905 - 0.00012 * Math.pow(Math.abs(a - 180) / 10, 2) * 2, trim: { w: 0.005, mat: line } }); }
+      for (const s of ['L', 'R']) { const k = s === 'R' ? 1 : -1; pauldron(rig, s, [blk], line, { n: 3, r: 0.082, h: 0.07, drop: 0.035, shrink: 0.007 }); rig.add('arm' + s, horn([[0, 0.05, k * 0.04], [-0.02, 0.12, k * 0.1], [-0.08, 0.2, k * 0.11]], 0.026), blk); rig.add('fore' + s, horn([[-0.03, -0.1, 0], [-0.062, -0.03, 0], [-0.115, 0.055, 0]], 0.02), blk); rig.patch('arm' + s, blk, { y0: 0.905, y1: 1.085, a0: 70, a1: 290, off: 0.01, keep: (a, y) => y - 0.905 - 0.00012 * Math.pow(Math.abs(a - 180) / 10, 2) * 2, trim: { w: 0.005, mat: line } }); }
       // Needle fingers
-      for (const s of ['L', 'R']) rig.add('hand' + s, merge([-0.032, -0.011, 0.011, 0.031].map((z, i) => place(new T.ConeGeometry(0.0095, 0.1, 8), [0.008, -0.19 - [0, 0.014, 0.012, -0.006][i], z], [180 + (i - 1.5) * 6, 0, 0]))), blk, 'open' + s);
+      rig.claws(blk, 0.085); const gl = rig.mat({ color: ink, physical: 1, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.14, rim: 1.3 }); for (const s of ['L', 'R']) rig.patch('arm' + s, gl, { off: 0.0025, y1: 1.3, keep: (a, y) => 1.09 + 0.022 * Math.sin(a * 0.105) + 0.014 * Math.sin(a * 0.19 + 2) + 0.01 * Math.sin(a * 0.37) - y, res: 0.008 });
       // Lacquered skirt plates, long boots
       tassets(rig, blk, line, { n: 4, y: 0.95, h: 0.082, step: 0.055, off: 0.034, wide: 54, w: 0.005 });
       for (const s of ['L', 'R']) rig.patch('leg' + s, blk, { y0: 0.07, y1: 0.67, off: 0.007, keep: (a, y) => 0.62 + 0.04 * Math.cos(a * Math.PI / 180) - y, trim: { w: 0.006, mat: line } });
@@ -169,7 +158,7 @@ function sable(alt) {
       rig.band(1.005, 1.045, 0.02, gold); rig.add('hips', place(new T.OctahedronGeometry(0.032), [0.137, 0.075, 0], [0, 0, 0], [0.5, 1.3, 1]), line);
       const inkT = canvasTex(64, 256, (g, w, h) => { g.fillStyle = ink; g.fillRect(0, 0, w, h); const r = rng(4); for (let i = 0; i < 24; i++) { g.strokeStyle = r() > 0.5 ? sheen : '#000'; g.globalAlpha = 0.35; g.lineWidth = 1 + r() * 2; g.beginPath(); const x = r() * w; g.moveTo(x, 0); g.lineTo(x + (r() - 0.5) * 14, h); g.stroke(); } g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; for (let x = 0; x < w; x += 4) { const d = 20 + r() * 110; g.beginPath(); g.moveTo(x, h); g.lineTo(x + 2, h - d); g.lineTo(x + 4, h); g.fill(); } });
       const hair = clothStrip(rig, inkT, { roughness: 0.3, rim: 1.6 });
-      for (let i = 0; i < 7; i++) rig.ribbon({ part: 'head', mat: hair, bone: 'head', at: [-0.12, 0.2 - i * 0.012, (i - 3) * 0.022], dir: [-1, -0.4, 0], len: 0.66 + (i % 3) * 0.12, n: 10, w0: 0.06, w1: 0.05, side: [0, 0.3, 1], stiff: 0.08, grav: 0.0026, drag: 0.955 });
+      for (let i = 0; i < 7; i++) rig.ribbon({ part: 'head', mat: hair, bone: 'head', at: [-0.185, 0.16 - i * 0.008, (i - 3) * 0.018], dir: [-1, -0.4, 0], len: 0.66 + (i % 3) * 0.12, n: 10, w0: 0.06, w1: 0.05, side: [0, 0.3, 1], stiff: 0.08, grav: 0.0026, drag: 0.955 });
       const sk = clothStrip(rig, inkT, { roughness: 0.4, rim: 1.3 });
       rig.ribbon({ mat: sk, at: [0.12, 0.07, 0], dir: [0.1, -1, 0], len: 0.72, n: 10, w0: 0.13, w1: 0.07 }); rig.ribbon({ mat: sk, at: [-0.115, 0.08, 0.06], dir: [-0.4, -1, 0], len: 0.88, n: 11, w0: 0.2, w1: 0.18 }); rig.ribbon({ mat: sk, at: [-0.11, 0.08, -0.07], dir: [-0.4, -1, 0], len: 0.86, n: 11, w0: 0.18, w1: 0.16 });
     },
@@ -180,16 +169,9 @@ function sable(alt) {
 function khepra(alt) {
   const skin = '#7a4a2e', lin = alt ? '#4a2040' : '#e0d3b2', tq = alt ? '#e0578a' : '#16a892', gold = alt ? 0xd9dfe8 : 0xe8ab3c, goldS = alt ? '#cfd6e2' : '#dfa63f', red = alt ? '#4b2b8a' : '#a8321f';
   return {
-    noCuff: true,
-    build: { fem: 0.85, sh: 0.18, hip: 0.092, chest: 0.94, waist: 0.83, hips: 1.05, arm: 0.95, fore: 0.96, leg: 1.07, calf: 1.02, boot: 0.96 },
-    mats: (rig) => {
-      const arm = (side) => bareArm(rig, side, skin, 0.9, { roughness: 0.42 });
-      return {
-        torso: sculpt(rig, TY, TG, (g, fx, fy, w, h) => flesh(g, w, h, skin, 12), (R) => torsoMuscle(R, 1, 0.55), { roughness: 0.42 }, { seed: 12, grime: 0.12 }), armR: arm(1), armL: arm(-1), hand: rig.mat({ color: skin, roughness: 0.45, bumpMap: grainTex(), bumpScale: 0.3 }),
-        leg: sculpt(rig, LY, LG, (g, fx, fy, w, h) => { flesh(g, w, h, skin, 5); g.fillStyle = lin; g.fillRect(0, fy(0.36), w, h); }, (R) => { legMuscle(R, 0.95); wrapRelief(R, { y0: 0.065, y1: 0.36, n: 9, amp: 0.004 }); }, { roughness: 0.46 }, { grime: 0.15 }),
-        head: rig.mat({ color: skin, roughness: 0.45, bumpMap: grainTex(), bumpScale: 0.3 }), boot: leather(rig, 0x8a5f26),
-      };
-    },
+    body: 'woman', head: 'khepra', skin: { tone: 0x7d5138 }, hair: false, iron: { torso: 4, legL: 0, legR: 0, armL: 0, armR: 0 },
+    build: { fem: 0.85, sh: 0.178, hip: 0.092, chest: 1.02, waist: 1, hips: 1.02, depth: 1, arm: 1.08, fore: 1.06, leg: 1.04, calf: 1.04, boot: 0.94 },
+    mats: (rig) => ({ boot: leather(rig, 0x8a5f26) }),
     dress: (rig) => {
       const au = metal(rig, gold, { roughness: 0.22, hammer: 0.4 }), tqm = rig.mat({ physical: 1, color: hex(tq), roughness: 0.2, metalness: 0.55, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.9, rim: 1.3 }), eye = glow(rig, tq, 6), dk = metal(rig, 0x1a2a2c, { roughness: 0.45 });
       // Scale bodice and broad collar
@@ -198,15 +180,16 @@ function khepra(alt) {
       rig.patch('torso', bod, { y0: 1.245, y1: 1.47, off: 0.011, keep: (a, y) => (y - 1.262 - 0.018 * Math.cos(a * Math.PI / 90)) * 0.9, trim: { w: 0.01, mat: au, off: 0.004 } });
       const rows = [[1.575, goldS], [1.548, tq], [1.525, goldS], [1.512, red], [1.487, goldS], [1.474, tq], [1.447, goldS], [1.434, red], [1.408, goldS]];
       const col = sculpt(rig, TY, TG, (g, fx, fy, w, h) => { rows.forEach(([y, c], i) => { g.fillStyle = c; const y2 = rows[i + 1]?.[0] ?? 1.3; g.fillRect(0, fy(y), w, fy(y2) - fy(y)); }); }, (R) => { rows.forEach(([y], i) => { groove(R, [[-180, y], [-90, y], [0, y], [90, y], [180, y]], 0.003, i % 2 ? 0.004 : -0.003); if (i % 2) for (let a = -180; a < 180; a += 7) groove(R, [[a, y - 0.004], [a, (rows[i + 1]?.[0] ?? y) + 0.003]], 0.0035, 0.0035); }); }, { metalness: 0.55, roughness: 0.3, bare: true }, { grime: 0.1, ao: 1.4 });
-      rig.patch('torso', col, { y0: 1.395, y1: 1.56, off: 0.021, keep: (a, y) => y - 1.41 + 0.03 * Math.cos(a * Math.PI / 180), trim: { w: 0.008, mat: au, off: 0.005 } });
+      rig.mantle(col, { w: 0.008, mat: au, off: 0.003 }, { y: 1.418, off: 0.018, dip: 0.032, puff: 0 });
       for (let i = 0; i < 21; i++) { const a = (i - 10) * 8.2 / 57.3; rig.add('chest', place(new T.SphereGeometry(0.009, 8, 8), [0.01 + Math.cos(a) * 0.148, 0.128 + (1 - Math.cos(a)) * 0.05, Math.sin(a) * 0.19], [0, 0, 0], [0.7, 1.7, 0.9]), i % 2 ? tqm : au); }
-      // Scarab half-mask
-      rig.add('head', headGeo(1, 0.85, { off: 0.01, k: 1.5, seg: 110, keep: (x, y, z) => Math.min(x - Math.max(0, y) * 0.28, y + 0.045 + Math.max(0, 0.05 - Math.abs(z)) * 0.3) }), au);
-      for (const s of [-1, 1]) { rig.add('head', place(new T.SphereGeometry(0.017, 14, 10), [0.1165, 0.105, s * 0.034], [s * 16, 0, 0], [0.35, 0.5, 1.15]), eye); rig.add('head', place(rbox(0.008, 0.0065, 0.054, 0.002), [0.117, 0.1185, s * 0.043], [s * -8, s * 26, 0]), dk); rig.add('head', place(rbox(0.006, 0.006, 0.05, 0.002), [0.105, 0.099, s * 0.064], [s * 6, s * 42, 0]), dk); rig.add('head', place(rbox(0.005, 0.03, 0.005, 0.002), [0.114, 0.078, s * 0.046], [s * -14, 0, 0]), dk); rig.add('head', horn([[0.128, 0.056, s * 0.024], [0.152, 0.026, s * 0.044], [0.15, -0.018, s * 0.018]], 0.0105), au); }
+      // Gold brow, kohl and a gilded chin
+      rig.mask(au, (x, y, z) => { const A = Math.abs(z); return Math.min(y - 0.137 + Math.max(0, 0.014 - A) * 1.5 - A * 0.05, 0.19 - y, x - 0.03); }, { off: 0.0075, trim: { w: 0.005, mat: tqm } });
+      const kohl = rig.mat({ color: 0x0b0a0c, roughness: 0.5, rim: 0.3 }), leaf = metal(rig, gold, { roughness: 0.3, hammer: 0.2 }); rig.mask(kohl, (x, y, z) => { const A = Math.abs(z), t = A - 0.033; return Math.min(Math.max(0.0055 - Math.abs(y - 0.1055 + Math.max(0, t) * 0.1), Math.min(0.0035 - Math.abs(y - 0.1 + Math.max(0, t) * 0.12), 0.05 - t)), Math.hypot(y - 0.1, t * 0.6) - 0.0068, A - 0.016, 0.075 - A, x - 0.03); }, { off: 0.0009, skirt: false, res: 0.0035, cover: false });
+      rig.mask(leaf, (x, y, z) => Math.min(0.0035 - Math.abs(z), 0.006 - y, y + 0.03, x - 0.05), { off: 0.0012, skirt: false, res: 0.003, cover: false }); for (const q of [0.054, 0.065]) rig.mask(leaf, (x, y, z) => Math.min(0.0024 - Math.abs(y - q + (Math.abs(z) - 0.05) * 0.25), Math.abs(z) - 0.036, 0.07 - Math.abs(z), x - 0.03), { off: 0.0011, skirt: false, res: 0.0018, cover: false });
       // Headdress: ribbed nemes, lappets, crown disc and scarab horns
       const nm = new Relief(0, 1, 1, 256, 256); for (let i = 0; i < 22; i++) nm.s([[-178, i / 22], [0, i / 22], [178, i / 22]], 0.014, 0.011, { taper: 0 });
       const nem = rig.mat({ map: canvasTex(64, 256, (g, w, h) => { for (let i = 0; i < 22; i++) { g.fillStyle = i % 2 ? tq : goldS; g.fillRect(0, h * i / 22, w, h / 22 + 1); } }), normalMap: nm.normalMap(1), metalness: 0.5, roughness: 0.34 });
-      rig.add('head', headGeo(1.2, 0, { off: 0.022, k: 0, seg: 90, keep: (x, y) => 0.02 + y * 0.44 - x }), nem); rig.add('head', headGeo(1.1, 0, { off: 0.027, k: 0, seg: 110, keep: (x, y) => { const e = x - y * 0.44; return Math.min(e - 0.004, 0.032 - e, y + 0.04); } }), au);
+      const big = [1.1, 1.05, 1.2], nh = (g) => place(g, [0, -0.002, 0], [0, 0, 0], big); rig.add('head', nh(headGeo(1.2, 0, { off: 0.022, k: 0, seg: 90, keep: (x, y) => 0.02 + y * 0.44 - x })), nem); rig.add('head', nh(headGeo(1.1, 0, { off: 0.027, k: 0, seg: 110, keep: (x, y) => { const e = x - y * 0.44; return Math.min(e - 0.004, 0.032 - e, y + 0.04); } })), au);
       for (const s of [-1, 1]) { rig.add('head', place(rbox(0.032, 0.27, 0.058, 0.012), [0.002, -0.02, s * 0.11], [s * -7, 0, 0]), tqm); for (let i = 0; i < 8; i++) rig.add('head', place(rbox(0.037, 0.012, 0.063, 0.004), [0.002, 0.09 - i * 0.034, s * (0.101 + i * 0.0038)], [s * -7, 0, 0]), au); rig.add('head', horn([[0.02, 0.2, s * 0.06], [0.0, 0.3, s * 0.165], [0.04, 0.43, s * 0.17], [0.1, 0.51, s * 0.085]], 0.025, 0.004, 12, 24), au); for (let i = 0; i < 3; i++) rig.add('head', place(ring(0.024 - i * 0.002, 0.004), [0.012 - i * 0.005, 0.235 + i * 0.022, s * (0.1 + i * 0.022)], [90 - s * 42, 0, 0]), tqm); }
       rig.add('head', place(new T.SphereGeometry(0.05, 24, 18), [0.045, 0.325, 0], [0, 0, 0], [0.4, 1, 1]), glow(rig, alt ? 0xff6fa5 : 0xffb43c, 1.6)); rig.add('head', place(ring(0.056, 0.008), [0.045, 0.325, 0], [0, 90, 0]), au); rig.add('head', place(cyl(0.014, 0.022, 0.06, 10), [0.035, 0.25, 0]), au); rig.add('head', horn([[0.1, 0.19, 0], [0.135, 0.215, 0], [0.125, 0.255, 0], [0.15, 0.275, 0]], 0.011, 0.006), au);
       // Shoulder wings, bracers, greaves
@@ -237,16 +220,12 @@ function khepra(alt) {
 
 // ================================================================ RUSK
 function rusk(alt) {
-  const skin = alt ? '#8c8f92' : '#a4603f', iron = alt ? 0x7a6650 : 0x565a62, hot = alt ? 0x46c7ff : 0xff5a14, lea = alt ? '#20303a' : '#40230f';
+  const skin = alt ? 0x868c90 : 0x9c6448, iron = alt ? 0x7a6650 : 0x565a62, hot = alt ? 0x46c7ff : 0xff5a14, lea = alt ? '#20303a' : '#40230f';
   return {
-    noArms: true, noHands: true, baggy: 1.1, cuffY: 0.36, noCuff: true,
-    build: { sh: 0.28, hip: 0.114, chest: 1.36, waist: 1.2, hips: 1.16, depth: 1.22, leg: 1.3, calf: 1.22, boot: 1.3, jaw: 1.25, neck: 1.5, head: 0.98 },
+    body: 'man', head: 'rusk', skin: { tone: skin }, face: { tone: alt ? 0x777c80 : 0x80543f }, hide: ['armL', 'armR', 'handL', 'handR'], iron: { legL: 6, legR: 6, torso: 2 }, fit: { leg: { off: 0.016, puff: 0.016 } },
+    build: { sh: 0.272, hip: 0.112, chest: 1.1, waist: 1.28, hips: 1.2, depth: 1.16, leg: 1.26, calf: 1.2, boot: 1.3, neck: 1.3, head: 0.98 },
     mats: (rig) => ({
-      torso: sculpt(rig, TY, TG * 1.25, (g, fx, fy, w, h) => {
-        flesh(g, w, h, skin, 14, 'rgba(160,30,10,.22)'); const r = rng(5); g.strokeStyle = 'rgba(110,22,10,.8)'; for (let i = 0; i < 20; i++) { g.lineWidth = 1 + r() * 4; g.beginPath(); const x = fx(-60 + r() * 120), y = fy(1.3 + (r() - 0.5) * 0.2); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 60, y + (r() - 0.5) * 60); g.stroke(); }
-        const q = g.createRadialGradient(fx(0), fy(1.34), 10, fx(0), fy(1.34), 110); q.addColorStop(0, 'rgba(25,5,0,.95)'); q.addColorStop(0.5, 'rgba(90,20,5,.55)'); q.addColorStop(1, 'rgba(90,20,5,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h);
-      }, (R) => { torsoMuscle(R, 1.5); const q = rng(8); for (let i = 0; i < 12; i++) { const a = -100 + q() * 200, y = 1.05 + q() * 0.4; R.s([[a, y], [a + (q() - 0.5) * 40, y + (q() - 0.5) * 0.1]], 0.005, 0.004); } }, { roughness: 0.42 }, { seed: 14, grime: 0.4 }),
-      leg: trouser(rig, '#2b2723', { seed: 4, amp: 0.0095, paint: (g, fx, fy, w, h) => { g.fillStyle = lea; g.fillRect(0, fy(0.36), w, h); } }), head: rig.mat({ color: skin, roughness: 0.5 }), boot: leather(rig, 0x241810),
+      leg: trouser(rig, '#2b2723', { seed: 4, amp: 0.0095, paint: (g, fx, fy, w, h) => { g.fillStyle = lea; g.fillRect(0, fy(0.36), w, h); } }), boot: leather(rig, 0x241810),
     }),
     dress: (rig) => {
       const fe = metal(rig, iron, { roughness: 0.42, hammer: 1 }), fd = metal(rig, 0x2b2d33, { roughness: 0.5, hammer: 0.9 }), br = metal(rig, 0xb07a3c, { roughness: 0.32 }), fire = glow(rig, hot, 4.5), chrome = metal(rig, 0xc4c9d0, { roughness: 0.16, hammer: 0.15 }), le = leather(rig, hex(lea));
@@ -259,15 +238,15 @@ function rusk(alt) {
       for (let i = -2; i <= 2; i++) rig.add('chest', place(rbox(0.014, 0.17 - Math.abs(i) * 0.022, 0.012, 0.004), [0.209, 0.101, i * 0.029], [0, 0, 6]), fd); rig.add('chest', place(rbox(0.014, 0.012, 0.165, 0.004), [0.21, 0.101, 0]), fd);
       rivets('chest', Array.from({ length: 12 }, (_, i) => { const a = i / 12 * 6.283; return [0.19 - Math.sin(a) * 0.01, 0.1 + Math.sin(a) * 0.109, Math.cos(a) * 0.109]; }));
       // Ox helm
-      rig.add('head', place(shell(0.135, 0.155, 0.115, { t0: 0, t1: 118, seg: 30 }), [0.012, 0.096, 0]), fe); rig.add('head', place(cyl(0.118, 0.112, 0.15, 26), [0.018, 0.045, 0], [0, 0, 0], [1.08, 1, 0.98]), fe); rig.add('head', place(ring(0.123, 0.013, 360, 36), [0.018, 0.12, 0], [90, 0, 0], [1.08, 0.98, 1]), br); rig.add('head', place(ring(0.113, 0.011, 360, 36), [0.018, -0.028, 0], [90, 0, 0], [1.1, 1, 1]), br);
-      rig.add('head', place(rbox(0.016, 0.02, 0.022, 0.005), [0.14, 0.19, 0], [0, 0, 30]), br); rig.add('head', horn([[0.145, 0.12, 0], [0.115, 0.215, 0], [0.02, 0.258, 0], [-0.08, 0.215, 0], [-0.118, 0.12, 0]], 0.013, 0.01, 8, 24), br);
-      rig.add('head', place(rbox(0.085, 0.105, 0.108, 0.022), [0.13, 0.03, 0], [0, 0, -8]), fe); rig.add('head', place(rbox(0.014, 0.012, 0.112, 0.004), [0.17, 0.07, 0]), br);
+      const H = [1.17, 1.06, 1.14]; rig.add('head', place(shell(0.135, 0.155, 0.115, { t0: 0, t1: 82, seg: 34 }), [0.016, 0.113, 0], [0, 0, 0], H), fe); rig.add('head', place(ring(0.123, 0.0125, 360, 40), [0.02, 0.131, 0], [90, 0, 0], [1.2, 1.1, 1]), br);
+      // Cheek and neck guard, open at the face
+      rig.add('head', place(lathe([[0.121, 0.12], [0.123, 0.045], [0.121, -0.02], [0.135, -0.06], [0.14, -0.062]], 30, 151, 389), [0.014, 0.01, 0], [0, 0, 0], [1.05, 1, 1]), fe); for (const s of [-1, 1]) rig.add('head', horn([[0.084, 0.125, s * 0.1], [0.1, 0.06, s * 0.098], [0.096, 0.0, s * 0.1], [0.06, -0.05, s * 0.118]], 0.0085, 0.006, 8, 16), br);
+      rig.add('head', horn([[0.166, 0.135, 0], [0.14, 0.215, 0], [0.03, 0.268, 0], [-0.085, 0.225, 0], [-0.138, 0.13, 0]], 0.014, 0.011, 8, 24), br); rig.add('head', place(rbox(0.01, 0.07, 0.019, 0.004), [0.173, 0.108, 0], [0, 0, 4]), fe); // nose guard
       for (const s of [-1, 1]) {
-        rig.add('head', place(rbox(0.022, 0.016, 0.05, 0.004), [0.143, 0.099, s * 0.047], [s * 14, 0, 0]), fire); rig.add('head', place(rbox(0.03, 0.012, 0.06, 0.004), [0.147, 0.1155, s * 0.048], [s * 16, 0, 0]), fe); rig.add('head', place(cyl(0.014, 0.014, 0.03, 12), [0.172, 0.05, s * 0.028], [0, 0, 78]), fd); for (let i = 0; i < 2; i++) rig.add('head', place(rbox(0.012, 0.01, 0.075, 0.003), [0.173, 0.018 - i * 0.02, 0]), i ? fire : fd);
-        rig.add('head', horn([[0.0, 0.15, s * 0.09], [-0.015, 0.165, s * 0.215], [0.07, 0.2, s * 0.285], [0.18, 0.3, s * 0.25]], 0.043, 0.004, 14, 26), chrome); rig.add('head', place(ring(0.043, 0.01), [-0.003, 0.153, s * 0.128], [0, 12 * s, 0]), br); rig.add('head', place(ring(0.039, 0.006), [-0.007, 0.157, s * 0.158], [0, 10 * s, 0]), br);
-        rivets('head', [0, 1, 2, 3].map((i) => [0.018 + Math.cos(0.9 + i * 0.5) * 0.133, 0.075, s * Math.sin(0.9 + i * 0.5) * 0.119]), 0.007);
+        rig.add('head', horn([[0.0, 0.16, s * 0.1], [-0.015, 0.175, s * 0.225], [0.07, 0.21, s * 0.295], [0.18, 0.31, s * 0.26]], 0.046, 0.004, 14, 26), chrome); rig.add('head', place(ring(0.046, 0.01), [-0.003, 0.163, s * 0.136], [0, 12 * s, 0]), br); rig.add('head', place(ring(0.041, 0.006), [-0.007, 0.167, s * 0.168], [0, 10 * s, 0]), br);
+        rivets('head', [0, 1, 2, 3].map((i) => [0.018 + Math.cos(0.9 + i * 0.5) * 0.146, 0.155, s * Math.sin(0.9 + i * 0.5) * 0.132]), 0.007);
       }
-      rig.add('head', place(ring(0.028, 0.006), [0.176, -0.014, 0], [0, 90, 0]), br);
+      rig.eyes(glow(rig, hot, 1.5)); const scar = glow(rig, hot, 1.3); rig.mask(scar, (x, y, z) => Math.min(0.0016 - Math.abs(z - 0.045 - (y - 0.06) * 0.35 - Math.sin(y * 160) * 0.002), 0.088 - y, y - 0.03, x - 0.05), { off: 0.0009, skirt: false, res: 0.0028, cover: false });
       // Piston arms
       for (const s of ['L', 'R']) { const k = s === 'R' ? 1 : -1; pauldron(rig, s, [fe, fd], br, { n: 3, r: 0.152, h: 0.142, drop: 0.052, tilt: 26, step: 6, out: 0.03, shrink: 0.012, t1: 88 }); rivets('arm' + s, [0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = i / 8 * 6.283; return [Math.cos(a) * 0.13, 0.085 - Math.sin(a) * k * 0.05, k * 0.05 + Math.sin(a) * 0.125]; }), 0.011); rig.add('arm' + s, horn([[0, 0.13, k * 0.07], [-0.01, 0.2, k * 0.12], [0.02, 0.27, k * 0.13]], 0.03, 0.003, 10), chrome); }
       rig.both('arm', (k) => merge([place(new T.SphereGeometry(0.108, 22, 16), [0, 0.004, k * 0.02], [0, 0, 0], [1, 0.95, 1]), place(cyl(0.068, 0.062, 0.2, 22), [0, -0.15, 0])]), fd);
@@ -294,17 +273,17 @@ function rusk(alt) {
 
 // ================================================================ ILSE
 function ilse(alt) {
-  const suit = alt ? '#12303a' : '#3a1630', tint = alt ? 0x2fa6d8 : 0xd4366e, pale = '#e8d3cf', trim = alt ? '#9be8ff' : '#ffb4cc';
+  const suit = alt ? '#12303a' : '#3a1630', tint = alt ? 0x2fa6d8 : 0xd4366e, pale = 0xd2b2a8, trim = alt ? '#9be8ff' : '#ffb4cc';
   return {
-    noCuff: true,
-    build: { fem: 1, sh: 0.17, hip: 0.09, chest: 0.88, waist: 0.77, hips: 1.05, arm: 0.88, fore: 0.9, leg: 1.05, calf: 0.97, pointy: 0.7, boot: 0.96 },
+    body: 'woman', head: 'ilse', skin: { tone: pale }, hair: { tint: alt ? 0xd8e6f0 : 0xf2dede }, iron: { torso: 5, legL: 1, legR: 1, armL: 1, armR: 1 }, fit: { leg: { off: 0.0035 }, arm: { off: 0.004 }, torso: { off: 0.006 } }, wrist: true,
+    build: { fem: 1, sh: 0.17, hip: 0.09, chest: 1, waist: 0.96, hips: 1, arm: 1, fore: 1, leg: 1, calf: 1, pointy: 0.7, boot: 0.92 },
     mats: (rig) => {
       const sat = { physical: 1, roughness: 0.44, clearcoat: 0.4, clearcoatRoughness: 0.25, rim: 1.2 };
       const quilt = (R, y0, y1, n, st = 0.045) => { for (let y = y0; y < y1; y += st) for (let i = 0; i < n; i++) { const a = (i / n) * 360 - 180, d = 180 / n; groove(R, [[a, y], [a + d, y + st / 2]], 0.0042, -0.0036); groove(R, [[a + d, y + st / 2], [a, y + st]], 0.0042, -0.0036); groove(R, [[a + 2 * d, y], [a + d, y + st / 2]], 0.0042, -0.0036); groove(R, [[a + d, y + st / 2], [a + 2 * d, y + st]], 0.0042, -0.0036); } };
-      const arm = (side) => sculpt(rig, AY, AG, (g, fx, fy, w, h) => { flat(suit)(g, fx, fy, w, h); g.fillStyle = pale; g.fillRect(0, fy(1.35), w, fy(1.2) - fy(1.35)); g.fillStyle = trim; g.fillRect(0, fy(1.35), w, 6); g.fillRect(0, fy(1.2), w, 6); }, (R) => { armMuscle(R, side, 0.55); quilt(R, 0.9, 1.15, 7, 0.036); }, sat, { w: 256, grime: 0.08 });
+      const arm = (side) => sculpt(rig, AY, AG, (g, fx, fy, w, h) => { flat(suit)(g, fx, fy, w, h); g.fillStyle = trim; g.fillRect(0, fy(1.35), w, 6); g.fillRect(0, fy(1.2), w, 6); }, (R) => quilt(R, 0.9, 1.15, 7, 0.036), sat, { w: 256, grime: 0.08 });
       return {
-        torso: sculpt(rig, TY, TG, (g, fx, fy, w, h) => { flat(suit)(g, fx, fy, w, h); g.fillStyle = pale; poly(g, [[fx(-30), 0], [fx(30), 0], [fx(18), fy(1.475)], [fx(0), fy(1.4)], [fx(-18), fy(1.475)]]); g.fill(); g.strokeStyle = trim; g.lineWidth = 3; g.stroke(); }, (R) => { torsoMuscle(R, 0.5, 1); quilt(R, 0.87, 1.3, 16); }, sat, { seed: 21, grime: 0.1, ao: 1.3 }),
-        armR: arm(1), armL: arm(-1), hand: rig.mat({ color: hex(suit), ...sat }), leg: sculpt(rig, LY, LG, (g, fx, fy, w, h) => { flat(suit)(g, fx, fy, w, h); g.fillStyle = trim; g.globalAlpha = 0.8; for (const s of [-1, 1]) { poly(g, [[fx(s * 84), 0], [fx(s * 92), 0], [fx(s * 88), h], [fx(s * 86), h]]); g.fill(); } g.globalAlpha = 1; }, (R) => { legMuscle(R, 0.6); quilt(R, 0.56, 0.95, 9); }, sat, { grime: 0.1, ao: 1.3 }), head: rig.mat({ color: pale, roughness: 0.5 }), boot: rig.mat({ color: hex(suit), ...sat }),
+        torso: sculpt(rig, TY, TG, (g, fx, fy, w, h) => { flat(suit)(g, fx, fy, w, h); g.fillStyle = '#e8d3cf'; poly(g, [[fx(-30), 0], [fx(30), 0], [fx(18), fy(1.475)], [fx(0), fy(1.4)], [fx(-18), fy(1.475)]]); g.fill(); g.strokeStyle = trim; g.lineWidth = 3; g.stroke(); }, (R) => quilt(R, 0.87, 1.3, 16), sat, { seed: 21, grime: 0.1, ao: 1.3 }),
+        armR: arm(1), armL: arm(-1), hand: rig.mat({ color: hex(suit), ...sat }), leg: sculpt(rig, LY, LG, (g, fx, fy, w, h) => { flat(suit)(g, fx, fy, w, h); g.fillStyle = trim; g.globalAlpha = 0.8; for (const s of [-1, 1]) { poly(g, [[fx(s * 84), 0], [fx(s * 92), 0], [fx(s * 88), h], [fx(s * 86), h]]); g.fill(); } g.globalAlpha = 1; }, (R) => quilt(R, 0.56, 0.95, 9), sat, { grime: 0.1, ao: 1.3 }), boot: rig.mat({ color: hex(suit), ...sat }),
       };
     },
     dress: (rig) => {
@@ -314,12 +293,11 @@ function ilse(alt) {
       // Glass cuirass: coarse facets cut from the torso
       rig.patch('torso', gl, { y0: 1.08, y1: 1.45, off: 0.02, res: 0.04, soft: 0.02, keep: (a, y) => { const A = Math.abs(a); return Math.min(1.44 - 0.06 * smooth(40, 0, A) - y, y - 1.09 - 0.06 * smooth(10, 90, A)) + 0.01; }, trim: { w: 0.009, mat: sil, inset: 0.008, off: 0.002 } });
       rig.patch('torso', sil, { y0: 1.1, y1: 1.38, a0: -2.2, a1: 2.2, off: 0.03 });
-      // Mirror mask: faceted
-      const mk = new T.IcosahedronGeometry(1, 1); mk.scale(0.114, 0.14, 0.092); const p = mk.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) < -0.01) p.setX(i, -0.01); mk.computeVertexNormals(); rig.add('head', place(mk, [0.03, 0.094, 0]), mir);
-      rig.add('head', merge([place(rbox(0.006, 0.008, 0.066, 0.002), [0.136, 0.112, 0.026], [14, -12, 0]), place(rbox(0.006, 0.006, 0.05, 0.002), [0.138, 0.082, -0.014], [-22, 8, 0]), place(rbox(0.005, 0.05, 0.005, 0.002), [0.134, 0.05, 0.022], [18, 0, 8])]), eye);
-      // Crystal crest
-      const r = rng(6); for (let i = 0; i < 19; i++) { const u = i / 18, row = (i % 3) - 1; rig.add('head', place(shard(0.16 + r() * 0.17, 0.026 + r() * 0.014), [0.06 - u * 0.17, 0.2 - u * u * 0.17, row * 0.047], [row * 28 + (r() - 0.5) * 12, r() * 40, 14 + u * 96]), gl); }
-      rig.add('head', headGeo(1, 1, { off: 0.013, k: 0, seg: 90, keep: (x, y) => 0.03 + y * 0.42 - x }), rig.M.boot); rig.add('head', headGeo(1, 1, { off: 0.019, k: 0, seg: 110, keep: (x, y) => { const e = x - y * 0.42; return Math.min(e - 0.014, 0.038 - e, y + 0.05); } }), sil);
+      // Mirror-silver circlet with a crest of crystal, and lacquer across the eyes
+      const A = Math.abs; rig.mask(sil, (x, y, z) => Math.min(y - 0.158 + Math.max(0, 0.02 - A(z)) * 1.1 - x * 0.05, 0.178 - y - x * 0.05 + Math.max(0, 0.018 - A(z)) * 0.5, x + 0.075), { off: 0.012, trim: { w: 0.004, mat: eye, off: 0.0005 } });
+      const lacq = rig.mat({ physical: 1, color: tint, roughness: 0.25, metalness: 0.4, clearcoat: 1, rim: 0.8 }); rig.mask(lacq, (x, y, z) => Math.min(0.0125 - A(y - 0.106 - (A(z) - 0.03) * 0.3) - Math.max(0, A(z) - 0.045) * 0.3, Math.hypot(y - 0.1, (A(z) - 0.033) * 0.62) - 0.0085, A(z) - 0.012, x - 0.03), { off: 0.0009, skirt: false, res: 0.0035, cover: false }); rig.eyes(glow(rig, alt ? 0x9fe8ff : 0xff6fa4, 0.9), 0.0052);
+      for (let i = 0; i < 3; i++) rig.add('head', place(shard(0.05 - i * 0.008, 0.011, 0.5), [0.118 - i * 0.012, 0.075 - i * 0.022, 0.07 + i * 0.002], [66, 0, -20 - i * 14]), gl);
+      const r = rng(6); for (let i = 0; i < 19; i++) { const u = i / 18, row = (i % 3) - 1; rig.add('head', place(shard(0.15 + r() * 0.17, 0.026 + r() * 0.014), [0.088 - u * 0.19, 0.2 - u * u * 0.12, row * 0.052], [row * 28 + (r() - 0.5) * 12, r() * 40, 8 + u * 96]), gl); }
       rig.add('chest', place(lathe([[0.066, 0.0], [0.082, 0.045], [0.104, 0.085], [0.1, 0.087], [0.076, 0.045]], 9, 120, 420), [-0.012, 0.215, 0], [0, 0, 8]), gl);
       // Shoulders, forearm blades
       for (const s of ['L', 'R']) { const k = s === 'R' ? 1 : -1; pauldron(rig, s, [sil], sil, { n: 2, r: 0.078, h: 0.062, drop: 0.036 }); for (let i = 0; i < 6; i++) rig.add('arm' + s, place(shard(0.18 - i * 0.014, 0.045, 0.34), [-0.03 + (i % 2) * 0.055, 0.042 - i * 0.022, k * 0.04], [k * (40 + i * 15), 0, (i % 2 ? -16 : 20)]), gl); for (let i = 0; i < 4; i++) rig.add('fore' + s, place(shard(0.24 - i * 0.03, 0.032, 0.28), [-0.034, -0.18 + i * 0.045, k * 0.012], [0, 0, 28 + i * 8]), gl); rig.add('fore' + s, place(shard(0.32, 0.03, 0.24), [0.03, -0.12, k * 0.038], [180 - k * 4, 0, 0]), gl); rig.patch('arm' + s, sil, { y0: 0.9, y1: 1.07, a0: 60, a1: 300, off: 0.009, keep: (a, y) => 1.07 - 0.03 * Math.abs(a - 180) / 120 - y, trim: { w: 0.005, mat: eye, off: 0.0005, inset: 0.008 } }); }
@@ -338,14 +316,14 @@ function ilse(alt) {
 function marek(alt) {
   const coat = alt ? '#4a2c3c' : '#34402f', coatD = alt ? '#2b1722' : '#1e2720', lin = alt ? '#70333a' : '#55623f', sack = '#a68f64', ghost = alt ? 0xff5060 : 0xa6ff3c;
   return {
-    baggy: 1, cuffY: 0.36, noCuff: true,
-    build: { sh: 0.218, chest: 1.1, waist: 1.02, arm: 1.14, fore: 1.12, leg: 1.1, calf: 1.16, boot: 1.16, hand: 1.2, neck: 1.1 },
+    body: 'man', head: 'marek', skin: { tone: alt ? 0x8a7a74 : 0x7f8676, sss: 0.1 }, face: { tone: alt ? 0x8f7f78 : 0x868c78, sss: 0.1 }, hair: { tint: 0xb8c0a8 }, fit: { leg: { off: 0.014, puff: 0.012 }, arm: { off: 0.012, puff: 0.006 }, torso: { off: 0.012 } },
+    jaw: 0.6, build: { sh: 0.214, chest: 1.04, waist: 1.06, hips: 1.04, arm: 1.08, fore: 1.06, leg: 1.06, calf: 1.08, boot: 1.14, hand: 1.08, neck: 1.05 },
     mats: (rig) => {
       const arm = (s) => sleeve(rig, s, coat, { seed: 33 + s, amp: 0.0068, extra: (R) => wrapRelief(R, { y0: 0.865, y1: 1.02, n: 6, amp: 0.004 }), paint: (g, fx, fy, w, h) => { g.fillStyle = '#93866a'; g.fillRect(0, fy(1.02), w, h); } });
       return {
-        torso: sculpt(rig, TY, TG, (g, fx, fy, w, h) => { flat(lin)(g, fx, fy, w, h); g.fillStyle = '#d0b878'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(fx(0), fy(1.4 - i * 0.07), 5, 0, 7); g.fill(); } }, (R) => { torsoMuscle(R, 0.3); foldRelief(R, { y0: 1.02, y1: 1.5, n: 24, amp: 0.005, seed: 31 }); groove(R, [[5, 1.56], [5, 0.9]], 0.004, -0.005); for (let i = 0; i < 6; i++) R.s([[0, 1.4 - i * 0.07]], 0.008, 0.005, { flat: 1 }); R.noise(0.0008, 5, 3); }, { rim: 0.5 }, { seed: 32, grime: 0.5, ao: 0.6 }),
+        torso: sculpt(rig, TY, TG, (g, fx, fy, w, h) => { flat(lin)(g, fx, fy, w, h); g.fillStyle = '#d0b878'; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(fx(0), fy(1.4 - i * 0.07), 5, 0, 7); g.fill(); } }, (R) => { foldRelief(R, { y0: 1.02, y1: 1.5, n: 24, amp: 0.005, seed: 31 }); groove(R, [[5, 1.56], [5, 0.9]], 0.004, -0.005); for (let i = 0; i < 6; i++) R.s([[0, 1.4 - i * 0.07]], 0.008, 0.005, { flat: 1 }); R.noise(0.0008, 5, 3); }, { rim: 0.5 }, { seed: 32, grime: 0.5, ao: 0.6 }),
         armR: arm(1), armL: arm(-1), hand: leather(rig, 0x5c4428), leg: trouser(rig, '#26271f', { seed: 34, amp: 0.008, paint: (g, fx, fy, w, h) => { g.fillStyle = '#5a4c34'; for (const a of [-70, 40, 120]) { g.fillRect(fx(a), fy(0.64), 42, 48); g.strokeStyle = '#c8b27a'; g.setLineDash([5, 4]); g.lineWidth = 2; g.strokeRect(fx(a) + 3, fy(0.64) + 3, 36, 42); } } }),
-        head: sculpt(rig, [0, 1], 1, flat(sack), (R) => { const q = rng(35); for (let i = 0; i < 30; i++) { const a = (q() - 0.5) * 360, y = q(); R.s([[a, y], [a + (q() - 0.5) * 60, y - 0.25]], 0.03, 0.01 * (q() > 0.4 ? 1 : -1)); } R.noise(0.0025, 4, 7); }, { bare: true, rim: 0.5 }, { w: 256, h: 256, grime: 0.5, ao: 0.5 }), boot: leather(rig, 0x2a1d10),
+        boot: leather(rig, 0x2a1d10),
       };
     },
     dress: (rig) => {
@@ -362,15 +340,14 @@ function marek(alt) {
       for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), z = bp.getZ(i), q = Math.hypot(x, z), a = Math.round(((Math.atan2(z, x) / 6.2832) + 1) * 60) % 60; bp.setY(i, bp.getY(i) + wob[a] * clamp((q - 0.1) / 0.16, 0, 1) - Math.max(0, x) * 0.17); } brim.computeVertexNormals();
       rig.add('head', place(brim, [0.0, 0.158, 0], [0, 0, 4]), felt); rig.add('head', place(lathe([[0.108, 0], [0.106, 0.05], [0.098, 0.11], [0.094, 0.145], [0.07, 0.15], [0.035, 0.13], [0, 0.124]], 32), [-0.002, 0.155, 0], [0, 0, 8], [1.1, 1, 0.92]), felt); rig.add('head', place(cyl(0.108, 0.1115, 0.034, 30, true), [-0.003, 0.177, 0], [0, 0, 8], [1.1, 1, 0.93]), band); rig.add('head', place(buckle(0.118, 0.19, 0.03, 0.9)), br);
       for (let i = 0; i < 3; i++) rig.add('head', horn([[-0.03 - i * 0.012, 0.18, 0.1], [-0.07 - i * 0.03, 0.27 - i * 0.02, 0.135], [-0.15 - i * 0.02, 0.31 - i * 0.04, 0.125]], 0.009, 0.001, 6), i % 2 ? band : stitch);
-      // Sack mask, stitched mouth
-      rig.add('head', place(lathe([[0.1, 0], [0.095, -0.04], [0.088, -0.09], [0.115, -0.13], [0.11, -0.132], [0.08, -0.09]], 30), [0.006, 0.055, 0], [0, 0, 0], [1, 1, 0.86]), rig.M.head);
-      for (const s of [-1, 1]) { rig.add('head', place(new T.SphereGeometry(0.021, 14, 12), [0.113, 0.102, s * 0.037], [s * 12, 0, 0], [0.5, 0.95, 1.05]), stitch); rig.add('head', place(new T.SphereGeometry(0.0115, 12, 10), [0.122, 0.102, s * 0.037], [0, 0, 0], [0.5, 1, 1]), eye); for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.78; rig.add('head', place(rbox(0.004, 0.014, 0.003, 0.001), [0.1185, 0.102 + Math.sin(a) * 0.024, s * 0.037 + Math.cos(a) * 0.023], [90 - a * 57.3, 0, 0]), stitch); } }
-      rig.add('head', place(rbox(0.006, 0.006, 0.075, 0.002), [0.119, 0.036, 0]), stitch); for (let i = -3; i <= 3; i++) rig.add('head', place(rbox(0.006, 0.028, 0.005, 0.002), [0.12 - Math.abs(i) * 0.003, 0.036, i * 0.0118], [i * 6, 0, 0]), stitch); rig.add('head', place(rbox(0.005, 0.09, 0.004, 0.0015), [0.112, 0.15, -0.018], [14, 0, 20]), stitch);
-      for (let i = 0; i < 3; i++) rig.add('neck', place(ring(0.078 + (i % 2) * 0.004, 0.011, 360, 26), [0, 0.008 + i * 0.016, 0], [90 + (i - 1) * 7, 0, 0]), cloth(rig, null, { color: 0x86703f }));
+      // Dead eyes, a stitched mouth and the rope they hanged him with
+      rig.eyes(glow(rig, ghost, 1.5), 0.0062); const rot = rig.mat({ color: 0x1a1c12, roughness: 0.9, rim: 0.2 }); rig.mask(rot, (x, y, z) => { const A = Math.abs(z); return Math.min(0.016 - Math.hypot(y - 0.1, (A - 0.034) * 0.72), Math.hypot(y - 0.1, (A - 0.033) * 0.62) - 0.0085, x - 0.04); }, { off: 0.0008, skirt: false, res: 0.0035, cover: false });
+      for (let i = -3; i <= 3; i++) rig.add('head', place(rbox(0.004, 0.019, 0.0028, 0.001), [0.1555 - i * i * 0.0017, 0.0165, i * 0.0092], [i * 5, i * -12, 0]), stitch);
+      for (let i = 0; i < 3; i++) rig.add('neck', place(ring(0.082 + (i % 2) * 0.004, 0.0115, 360, 30), [0.012, 0.008 + i * 0.017, 0], [90 + (i - 1) * 7, 6, 0]), cloth(rig, null, { color: 0x86703f })); rig.add('neck', horn([[0.09, 0.02, 0.05], [0.105, -0.03, 0.06], [0.11, -0.11, 0.05], [0.1, -0.18, 0.055]], 0.0115, 0.01, 8, 16), cloth(rig, null, { color: 0x86703f }));
       // Turned-up collar, layered capelet
       rig.add('chest', place(lathe([[0.1, 0.0], [0.124, 0.07], [0.156, 0.14], [0.152, 0.142], [0.114, 0.065]], 34, 118, 422), [-0.018, 0.205, 0], [0, 0, 8], [1, 1, 1.05]), cs);
-      const cape = (r, d, m, seed) => { const g = lathe([[0.085, 0.25], [0.15, 0.218], [0.225 * r, 0.15], [0.27 * r, 0.05 - d], [0.265 * r, 0.048 - d], [0.215 * r, 0.145], [0.14, 0.208]], 60, 62, 478), c = g.attributes.position, q = rng(seed), w = Array.from({ length: 64 }, () => q()); for (let i = 0; i < c.count; i++) { const y = c.getY(i), a = Math.atan2(c.getZ(i), c.getX(i)), u = clamp((0.16 - y) / 0.12, 0, 1), f = 1 + 0.05 * u * Math.sin(a * 9 + seed); c.setXYZ(i, c.getX(i) * f, y - u * w[Math.round((a + 3.2) * 9.5) % 64] * 0.05, c.getZ(i) * f); } g.computeVertexNormals(); rig.add('chest', place(g, [-0.006, 0.005, 0], [0, 0, 2], [0.76, 1, 1.08]), m); };
-      cape(1.04, 0.05, hoodMat(rig, coatD, 21), 3); cape(0.9, -0.02, cs, 8); rig.add('chest', place(buckle(0.13, 0.19, 0, 1.1)), br);
+      const torn = (k) => (a) => 0.016 * Math.sin(a * 0.11 + k) + 0.01 * Math.sin(a * 0.31 + k * 2) + 0.006 * Math.sin(a * 0.67 + k * 3);
+      rig.mantle(hoodMat(rig, coatD, 21), null, { y: 1.315, off: 0.026, puff: 0.006, open: 17, hem: torn(3) }); rig.mantle(cs, null, { y: 1.385, off: 0.037, puff: 0.006, open: 15, hem: torn(8) }); rig.add('chest', place(buckle(0.15, 0.17, 0, 1.1)), br);
       // Chain round the right forearm, hook in hand
       for (let i = 0; i < 38; i++) { const a = i * 0.62, rr = 0.066 - i * 0.00036, g = ring(0.0175, 0.0055, 360, 10); g.scale(1.35, 0.85, 1); g.rotateX(i % 2 ? 1.57 : 0.15); g.rotateY(Math.PI / 2 - a); g.translate(Math.cos(a) * rr, -0.035 - i * 0.0054, Math.sin(a) * rr); rig.add('foreR', g, fe); }
       rig.add('handR', horn([[0.03, -0.08, -0.03], [0.035, -0.085, 0.07], [0.045, -0.15, 0.135], [0.05, -0.245, 0.11], [0.05, -0.265, 0.03], [0.05, -0.2, -0.005]], 0.0145, 0.002, 10, 26), fe, 'hook');

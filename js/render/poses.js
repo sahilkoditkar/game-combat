@@ -1,7 +1,8 @@
 // Pose library and the mapping from simulation state to a body pose.
-import { pose, mix, at, lerp, clamp, smooth, POSE_SIZE } from './rig.js';
+import { pose, mix, at, clamp, smooth, POSE_SIZE } from './rig.js';
 import { ROSTER } from '../roster.js';
 import { superMove } from '../sim.js';
+import { playMove, moveFor, sway } from './moves.js';
 
 const sin = Math.sin, cos = Math.cos, PI = Math.PI;
 export const IDLE = pose();
@@ -111,7 +112,10 @@ export function poseFor(out, f, s, st, time) {
         if (t < 16) { mix(out, IDLE, a.w, clamp(t / 6, 0, 1)); out[at('o', 1)] = -2.1 * eIn(clamp((t - 3) / 12, 0, 1)) * 1.0; } else { const q = clamp((t - 16) / 11, 0, 1); mix(out, a.w, a.h, eOut(q)); out[at('o', 1)] += -2.0 * (1 - eOut(q)); if (t > m.s + 5) strikePose(out, { ...a, w: a.h }, m, t); }
         return 1;
       }
+      const rec = moveFor(ROSTER[f.c].id, f.mv);
+      if (m.air && rec) { playMove(out, rec, m, t, AIR, AIR); return 0.8; }
       if (m.air) { if (t <= m.s) strikePose(out, a, m, t); else out.set(a.h); return 0.7; }
+      if (rec) { playMove(out, rec, m, t, a.b || IDLE, IDLE); return t < 4 ? 0.7 : 1; }
       strikePose(out, a, m, t);
       if (m.type === 'rush' && t > m.s && t < m.s + m.a) { const q = sin(t * 1.1) * 0.05; out[at('lf', 1)] += Math.max(0, q); out[at('rf', 1)] += Math.max(0, -q); }
       return t < 4 ? 0.55 : 1;
@@ -155,7 +159,7 @@ export function poseFor(out, f, s, st, time) {
     }
   }
   if (f.st !== 'idle' && f.st !== 'atk') { out.set(IDLE); return 0.3; }
-  out.set(IDLE); breathe(out, time + st.seed, 1); return 0.3;
+  out.set(IDLE); if (!sway(out, time + st.seed, 1)) breathe(out, time + st.seed, 1); return 0.3;
 }
 export function breathe(out, time, k) {
   const a = sin(time * 4.2), b = sin(time * 2.1 + 0.7);
