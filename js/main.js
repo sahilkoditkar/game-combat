@@ -3,6 +3,7 @@ import { ROSTER, STAGES } from './roster.js';
 import { newMatch, step, maxHp, INTRO_LEN } from './sim.js';
 import { CPU, LEVELS } from './ai.js';
 import { View } from './render/view.js';
+import { loadModels } from './render/body.js';
 import { Audio } from './audio.js';
 import { Input, Touch, ACTIONS, LABEL, keyName, padName, padKind } from './input.js';
 import { Rollback } from './rollback.js';
@@ -237,7 +238,7 @@ async function boot() {
   audio.preload(LINES);
   const bar = $('#load i'), set = (k) => { bar.style.transform = `scaleX(${k})`; return new Promise((r) => setTimeout(r, 0)); };
   try { view = new View($('#stage'), { quality: coarse ? 'medium' : 'high', blood: opt.blood, audio: null }); } catch (e) { console.error(e); $('#boot p').textContent = 'This game needs WebGL 2. Turn on hardware acceleration in your browser settings, or try another browser.'; $('#load').hidden = true; return; }
-  view.rumble = (i, pw) => { if (game?.kind !== 'demo') input.rumble(i, pw); }; await set(0.08); await document.fonts.load('700 40px "Grenze Gotisch"').catch(() => {}); for (let i = 0; i < 6; i++) { portraits.push(view.portrait(i, 352, 432)); await set(0.1 + (i + 1) * 0.13); } view.endPortraits(); new Touch($('#touch'), input);
+  view.rumble = (i, pw) => { if (game?.kind !== 'demo') input.rumble(i, pw); }; await set(0.08); await document.fonts.load('700 40px "Grenze Gotisch"').catch(() => {}); await loadModels((k) => set(0.1 + k * 0.4)); for (let i = 0; i < 6; i++) { portraits.push(view.portrait(i, 352, 432)); await set(0.5 + (i + 1) * 0.07); } view.endPortraits(); new Touch($('#touch'), input);
   applyQuality(); demo(); await set(1); last = performance.now(); requestAnimationFrame(frame); $('#load').hidden = true; const p = $('#boot p'); p.textContent = coarse ? 'Tap to start' : 'Press any button'; $('#boot').classList.add('ready');
   const startUp = () => { if (!startUp.done) { startUp.done = true; for (const t of ['keydown', 'pointerdown']) removeEventListener(t, startUp); clearInterval(iv); input.menu.length = 0; audio.unlock(); audio.gong(0.8); audio.say('Grim verdict'); $('#boot').remove(); const room = cleanCode(new URLSearchParams(location.search).get('room')); if (room.length === 5) joinRoom(room); else title(); } }; for (const t of ['keydown', 'pointerdown']) addEventListener(t, startUp); input.any = false; const iv = setInterval(() => input.any && startUp(), 50); window.__ready = true; window.__t = performance.now();
 }

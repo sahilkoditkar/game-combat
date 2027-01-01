@@ -1,6 +1,7 @@
-// Procedural fighter bodies: a flat bone set driven by two-bone IK, skinned body tubes, attached armour,
-// verlet cloth, and a hidden skeleton used by x-ray supers and finishers. No model files are loaded.
+// Fighter bodies: a flat bone set driven by two-bone IK, a scanned human skinned to it (see body.js), attached armour,
+// verlet cloth, and a hidden skeleton used by x-ray supers and finishers.
 import * as T from '../../vendor/three.bundle.js';
+import { Body, BONES, BI, skinMat } from './body.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const RAD = Math.PI / 180;
@@ -278,13 +279,11 @@ function pushOut(p, [a, b, r]) {
 }
 
 // ---------------------------------------------------------------- rig
-const BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'x0', 'x1'];
-const BI = Object.fromEntries(BONES.map((b, i) => [b, i]));
 const UPPER = 0.29, FORE = 0.265, THIGH = 0.445, SHIN = 0.43;
 
 export class Rig {
   constructor(look) {
-    const b = (this.b = { sh: 0.2, hip: 0.092, chest: 1, waist: 1, hips: 1, depth: 1, arm: 1, fore: 1, leg: 1, calf: 1, fem: 0, jaw: 1, neck: 1, boot: 1, ...look.build });
+    const b = (this.b = { sh: 0.2, hip: 0.092, chest: 1, waist: 1, hips: 1, depth: 1, arm: 1, fore: 1, leg: 1, calf: 1, fem: 0, jaw: 1, neck: 1, boot: 1, hand: 1, ...look.build });
     this.look = look; this.root = new T.Group(); this.scale = 1; this.face = 1;
     this.uni = { uRim: { value: new T.Color(0.5, 0.55, 0.7) }, uFlash: { value: new T.Color(0, 0, 0) } };
     this.rest = {
@@ -292,12 +291,13 @@ export class Rig {
       armL: V(0, 1.43, -b.sh), foreL: V(0, 1.43 - UPPER, -b.sh), handL: V(0, 1.43 - UPPER - FORE, -b.sh), armR: V(0, 1.43, b.sh), foreR: V(0, 1.43 - UPPER, b.sh), handR: V(0, 1.43 - UPPER - FORE, b.sh),
       thighL: V(0, 0.93, -b.hip), shinL: V(0, 0.93 - THIGH, -b.hip), footL: V(0, 0.93 - THIGH - SHIN, -b.hip), thighR: V(0, 0.93, b.hip), shinR: V(0, 0.93 - THIGH, b.hip), footR: V(0, 0.93 - THIGH - SHIN, b.hip), x0: V(0, 1.24, 0), x1: V(0, 1.24, 0),
     };
+    this.body = new Body(this, look.body, look.head || look.id);
     this.bones = {}; const list = BONES.map((n) => { const o = new T.Bone(); o.position.copy(this.rest[n]); this.root.add(o); this.bones[n] = o; return o; });
-    this.root.updateMatrixWorld(true); this.skel = new T.Skeleton(list);
+    this.root.updateMatrixWorld(true); this.skel = new T.Skeleton(list); this.skelA = new T.Skeleton(list, this.body.inv);
     this.buckets = new Map(); this.meshes = []; this.ribbons = []; this.anchors = {}; this.capsules = [0, 1, 2, 3].map(() => [V(), V(), 0.09]);
-    this.split = null; this.headScale = 1; this.extra = null;
+    this.split = null; this.headScale = 1; this.extra = null; this.jaw = 0; this.lid = 0;
     this.mat = (o) => charMat(this, o);
-    this.body(look); look.dress?.(this);
+    this.M = look.mats(this); this.wear(look); look.dress?.(this); this.flesh(look);
     const fl = this.mat({ color: 0x5c0708, roughness: 0.3, rim: 0.4 }), cap = (r0, r1) => { const g = blob(r0, 0.03, r1, 0.9, 20), p = g.attributes.position, q = rng(6); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * (0.7 + q() * 1.1)); g.computeVertexNormals(); return g; };
     this.add('neck', place(cap(0.05 * b.neck, 0.052 * b.neck), [0.002, 0.066, 0]), fl, 'torso'); this.add('hips', place(cap(0.09 * b.waist, 0.125 * b.waist), [0, 0.05, 0]), fl, 'stump'); this.add('spine', place(cap(0.088 * b.waist, 0.12 * b.waist), [0, 0.06, 0]), fl, 'stump');
     this.bake();
@@ -314,125 +314,34 @@ export class Rig {
     this.put(g, mat, part || { head: 'head', neck: 'head', armL: 'armL', foreL: 'armL', handL: 'armL', armR: 'armR', foreR: 'armR', handR: 'armR', thighL: 'legs', shinL: 'legs', footL: 'legs', thighR: 'legs', shinR: 'legs', footR: 'legs' }[bone] || 'torso');
   }
   both(bone, make, mat, part) { for (const s of ['L', 'R']) { const g = make(s === 'R' ? 1 : -1); this.add(bone + s, g, mat, part); } }
-  put(g, mat, part) { const k = mat.uuid + part; if (!this.buckets.has(k)) this.buckets.set(k, { mat, part, list: [] }); this.buckets.get(k).list.push(g); }
+  put(g, mat, part, scan = false) { const k = mat.uuid + part + scan; if (!this.buckets.has(k)) this.buckets.set(k, { mat, part, scan, list: [] }); this.buckets.get(k).list.push(g); } // scan: modelled in the scan's pose rather than the rig's
   ribbon(o) { const r = new Ribbon(this, o); r.part = o.part || 'cloth'; this.ribbons.push(r); return r; }
 
-  body(look) {
-    const b = this.b, f = b.fem;
-    const w = (a, c, y0, y1, y) => [BI[a], BI[c], smooth(y0, y1, y)];
-    // Torso
-    const T0 = [
-      [1.575, 0.057, 0.058, 0.002], [1.535, 0.061, 0.066, -0.006], [1.507, 0.074, 0.098, -0.013], [1.478, 0.092, 0.148, -0.014], [1.44, 0.113, 0.186, -0.007], [1.39, 0.131, 0.199, 0.002], [1.33, 0.134, 0.193, 0.008], [1.27, 0.126, 0.175, 0.007],
-      [1.2, 0.111, 0.151, 0.005], [1.11, 0.1, 0.136, 0.004], [1.03, 0.107, 0.15, 0], [0.96, 0.116, 0.164, -0.004], [0.9, 0.106, 0.155, -0.004], [0.855, 0.06, 0.09, 0],
-    ].map(([y, d, wd, cx]) => {
-      const ch = gauss(y - 1.37, 0.1), wa = gauss(y - 1.11, 0.07), hp = gauss(y - 0.95, 0.07);
-      const k = 1 + (b.chest - 1) * ch + (b.waist - 1) * wa + (b.hips - 1) * hp;
-      const nk = y > 1.49 ? b.neck * (1 - f * 0.18 * smooth(1.49, 1.54, y)) : 1;
-      return [y, d * (1 + (k - 1) * 0.8) * (y > 1.0 ? b.depth : 1) * nk, wd * k * (1 - f * 0.05 * ch) * nk, cx];
-    });
-    this.T0 = T0;
-    const M = this.M = look.mats(this), dsp = (m) => { const R = m?.userData.relief; return R ? (y, a) => R.at(a, y) : undefined; };
-    this.tubes = {}; const reg = (name, part, rows, o) => { this.tubes[name] = { rows, part, ...o }; return tube(rows, o); };
-    const torso = reg('torso', 'torso', T0, {
-      rings: 72, seg: 72, sq: 2.35, disp: dsp(M.torso),
-      bump: (y, a) => {
-        const A = Math.abs(a); let k = 0;
-        if (f) { k += 0.3 * f * gauss(A - 33, 15) * gauss(y - 1.335, 0.042); k -= 0.05 * f * gauss(a, 9) * gauss(y - 1.34, 0.05); k += 0.1 * f * gauss(A - 150, 24) * gauss(y - 0.93, 0.05); }
-        else { k += 0.075 * gauss(A - 30, 17) * gauss(y - 1.37, 0.04); k -= 0.05 * gauss(a, 7) * gauss(y - 1.35, 0.06); k -= 0.03 * gauss(A - 35, 22) * gauss(y - 1.3, 0.012); k += 0.05 * gauss(A - 115, 22) * gauss(y - 1.33, 0.06); }
-        k -= 0.06 * gauss(A - 180, 8) * gauss(y - 1.25, 0.16);
-        return k;
-      },
-      weight: (y) => (y < 1.1 ? w('hips', 'spine', 0.98, 1.13, y) : y < 1.44 ? w('spine', 'chest', 1.12, 1.27, y) : w('chest', 'neck', 1.49, 1.57, y)),
-    });
-    this.put(torso, M.torso, 'torso');
-    // Arms
-    for (const s of ['L', 'R']) {
-      const z = s === 'R' ? b.sh : -b.sh, sg = s === 'R' ? 1 : -1, a = b.arm, fo = b.fore, y = 1.43;
-      const rows = [[0.066, 0.012, 0.012, 0, -sg * 0.022], [0.052, 0.05, 0.045, 0, -sg * 0.012], [0.015, 0.079, 0.073, 0, 0], [-0.04, 0.081, 0.075, 0, sg * 0.008], [-0.095, 0.067, 0.064, 0, sg * 0.006], [-0.15, 0.065, 0.058, 0.004, 0], [-0.205, 0.061, 0.054, 0.004, 0], [-0.265, 0.048, 0.046, 0, 0], [-0.3, 0.047, 0.05, 0, 0], [-0.345, 0.055, 0.056, 0, 0], [-0.4, 0.053, 0.051, 0, 0], [-0.47, 0.041, 0.039, 0, 0], [-0.53, 0.031, 0.035, 0, 0], [-0.565, 0.028, 0.034, 0, 0]]
-        .map(([q, rx, rz, cx, cz]) => { const k = q > -0.28 ? a : lerp(a, fo, smooth(-0.28, -0.35, q)); return [y + q, rx * k * (1 - f * 0.14), rz * k * (1 - f * 0.14), cx, cz * k]; });
-      if (!look.noArms) this.put(reg('arm' + s, 'arm' + s, rows, { rings: 56, seg: 32, z, disp: dsp(M['arm' + s] || M.arm), weight: (yy) => w('arm' + s, 'fore' + s, y - UPPER + 0.045, y - UPPER - 0.045, yy) }), M['arm' + s] || M.arm, 'arm' + s);
-      if (!look.noHands) {
-        const hk = b.hand || lerp(1.2, 0.95, f);
-        this.add('hand' + s, fist(hk), M.hand, 'fist' + s); this.add('hand' + s, openHand(hk, b.finger || 1), M.hand, 'open' + s);
-      }
-    }
-    // Legs
-    for (const s of ['L', 'R']) {
-      const z = s === 'R' ? b.hip : -b.hip, l = b.leg, c = b.calf;
-      const rows = [[1.01, 0.05, 0.05], [0.975, 0.092, 0.082], [0.9, 0.111, 0.101], [0.82, 0.109, 0.099], [0.72, 0.097, 0.087, 0.006], [0.6, 0.077, 0.072, 0.004], [0.52, 0.064, 0.063, 0.004], [0.48, 0.063, 0.061, 0.006], [0.43, 0.058, 0.059, 0], [0.36, 0.067, 0.063, -0.012], [0.3, 0.066, 0.061, -0.015], [0.2, 0.049, 0.047, -0.01], [0.12, 0.039, 0.039, -0.004], [0.065, 0.039, 0.037, 0]]
-        .map(([y, rx, rz, cx = 0]) => { const k = y > 0.5 ? l : lerp(l, c, smooth(0.5, 0.42, y)); return [y, rx * k * (1 + f * 0.04 * gauss(y - 0.85, 0.1)), rz * k, cx * k]; });
-      const c0 = look.cuffY ?? 0.3;
-      this.put(reg('leg' + s, 'legs', rows, {
-        rings: 84, seg: 40, z, disp: dsp(M['leg' + s] || M.leg),
-        bump: look.baggy
-          ? (y, a) => look.baggy * (0.2 * gauss(y - 0.5, 0.1) + 0.12 * gauss(y - 0.36, 0.06) + 0.05 + 0.04 * Math.sin(y * 31 + Math.sin(a * 0.05) * 1.6 + sgn(s))) * smooth(c0, c0 + 0.07, y) * smooth(0.99, 0.86, y)
-          : (y, a) => 0.05 * gauss(Math.abs(a) - 28, 20) * gauss(y - 0.6, 0.05) + 0.07 * gauss(Math.abs(a) - 150, 26) * gauss(y - 0.34, 0.06) - 0.05 * gauss(Math.abs(a) - 90, 16) * gauss(y - 0.5, 0.06) + 0.04 * gauss(a, 24) * gauss(y - 0.49, 0.025),
-        weight: (y) => (y > 0.93 ? w('hips', 'thigh' + s, 1.0, 0.93, y) : w('thigh' + s, 'shin' + s, 0.535, 0.44, y)),
-      }), M.leg, 'legs');
-      this.add('foot' + s, bootGeo(b.boot, b.pointy || 0), M.boot);
-      const ck = 0.049 * c; if (!look.noCuff) this.add('shin' + s, lathe([[ck * 0.96, -0.43], [ck * 1.02, -0.4], [ck * 1.05, -0.36], [ck * 1.22, -0.315], [ck * 1.32, -0.3], [ck * 1.3, -0.292], [ck * 1.1, -0.3]], 22), M.boot);
-    }
-    if (!look.noHead) this.add('head', headGeo(b.jaw, f), M.head);
+  // Clothes that cover whole limbs, then boots. Any material the look leaves out means bare skin.
+  wear(look) {
+    const M = this.M, b = this.b; for (const k of ['torso', 'armL', 'armR', 'legL', 'legR']) { const m = M[k] || M[k.slice(0, 3)]; if (m) this.body.patch(k, m, { off: 0.008, ...(look.fit?.[k] || look.fit?.[k.slice(0, 3)]) }); }
+    for (const s of ['L', 'R']) this.add('foot' + s, bootGeo(b.boot, b.pointy || 0), M.boot);
   }
-
-  // A plate or garment cut from an offset copy of a body tube, so it always fits and bends with the limb.
-  // keep(angle, y, metresPerDegree) returns a signed distance in metres; outside it the sheet dives under the skin.
-  patch(name, mat, { y0, y1, a0 = -180, a1 = 180, off = 0.012, soft = 0.0035, keep, puff = 0, trim, res = 0.0075 } = {}) {
-    const s = this.tubes[name]; if (!s) return; s.tab ??= Array.from({ length: 161 }, (_, i) => catmull(s.rows, i / 160)); const tab = s.tab;
-    const row = (y) => { let lo = 0, hi = tab.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (tab[m][0] > y) lo = m; else hi = m; } const A = tab[lo], B = tab[hi], t = clamp((A[0] - y) / (A[0] - B[0] || 1), 0, 1); return A.map((v, i) => lerp(v, B[i], t)); };
-    const full = a1 - a0 >= 359.9, mid = row((y0 + y1) / 2), m = (mid[1] + mid[2]) / 2 * RAD, na = Math.max(6, Math.ceil((a1 - a0) * m / res)), ny = Math.max(4, Math.ceil((y1 - y0) / res)), sq = s.sq || 2, W = na + 1;
-    const ty = s.rows.map((r) => r[0]), t1 = Math.max(...ty), t0 = Math.min(...ty), base = [], uv = [], K = [], si = [], sw = [];
-    for (let i = 0; i <= ny; i++) { const y = lerp(y1, y0, i / ny), [, rx, rz, cx = 0, cz = 0] = row(y); for (let j = 0; j <= na; j++) {
-      const ad = lerp(a0, a1, j / na), a = ad * RAD, ca = Math.cos(a), sa = Math.sin(a), p = (sq === 2 ? 1 : Math.pow(Math.pow(Math.abs(ca), sq) + Math.pow(Math.abs(sa), sq), -1 / sq)) * (s.bump ? 1 + s.bump(y, ad) : 1);
-      base.push(cx + ca * rx * p, y, (s.z || 0) + cz + sa * rz * p); uv.push(ad / 360 + 0.5, (y - t0) / (t1 - t0));
-      let d = Math.min(y - y0, y1 - y); if (!full) d = Math.min(d, (ad - a0) * m, (a1 - ad) * m); if (keep) d = Math.min(d, keep(ad, y, m)); K.push(d);
-      const w = s.weight(y, a), w1 = w[2] ?? 0; si.push(w[0], w[1] ?? 0, 0, 0); sw.push(1 - w1, w1, 0, 0);
-    } }
-    const nor = new Float32Array(base.length), P = (i, j) => { j = full ? (j + na) % na : clamp(j, 0, na); i = clamp(i, 0, ny); const k = (i * W + j) * 3; return [base[k], base[k + 1], base[k + 2]]; };
-    for (let i = 0; i <= ny; i++) for (let j = 0; j <= na; j++) { const u0 = P(i, j - 1), u1 = P(i, j + 1), v0 = P(i + 1, j), v1 = P(i - 1, j), ux = u1[0] - u0[0], uy = u1[1] - u0[1], uz = u1[2] - u0[2], vx = v1[0] - v0[0], vy = v1[1] - v0[1], vz = v1[2] - v0[2]; let x = vy * uz - vz * uy, y = vz * ux - vx * uz, z = vx * uy - vy * ux; const l = Math.hypot(x, y, z) || 1, k = (i * W + j) * 3; nor[k] = x / l; nor[k + 1] = y / l; nor[k + 2] = z / l; }
-    const build = (D, o, mt, pf) => {
-      const pos = new Float32Array(base.length), idx = []; for (let k = 0; k < D.length; k++) { const e = lerp(-0.008, o + (pf ? pf * smooth(0, 0.05, D[k]) : 0), smooth(-soft, soft, D[k])); for (let c = 0; c < 3; c++) pos[k * 3 + c] = base[k * 3 + c] + nor[k * 3 + c] * e; }
-      for (let i = 0; i < ny; i++) for (let j = 0; j < na; j++) { const q = i * W + j; if (Math.max(D[q], D[q + 1], D[q + W], D[q + W + 1]) < -soft) continue; idx.push(q, q + 1, q + W, q + 1, q + W + 1, q + W); }
-      if (!idx.length) return; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); g.setIndex(idx); g.computeVertexNormals();
-      if (full) { const n = g.attributes.normal; for (let i = 0; i <= ny; i++) { const a = i * W, b = a + na, x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; n.setXYZ(a, x / l, y / l, z / l); n.setXYZ(b, x / l, y / l, z / l); } }
-      this.put(g, mt, s.part);
-    };
-    build(K, off, mat, puff);
-    if (trim) this.trace(K, na, ny, full, trim, (i, j) => { const k = i * W + j, e = off + (trim.off ?? 0.001) + puff * 0.25; return [base[k * 3] + nor[k * 3] * e, base[k * 3 + 1] + nor[k * 3 + 1] * e, base[k * 3 + 2] + nor[k * 3 + 2] * e, nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2], lerp(y1, y0, i / ny)]; }, s);
+  flesh(look) {
+    const B = this.body, M = this.M, s = look.skin || {}; for (const g of [B.sets[0]]) for (let i = 0; i < g.cov.length; i++) if (g.R[i * 3 + 1] < 0.085) g.cov[i] = 1; // feet stay inside the boots
+    B.skin(skinMat(this, B.b, s), skinMat(this, B.h, { ...s, ...look.face }), B.h.hair && look.hair !== false ? skinMat(this, B.h, { hair: true, ...look.hair }) : null, { hide: look.hide, mats: { handL: M.handL || M.hand, handR: M.handR || M.hand, ...(look.wrist ? { armL: M.hand, armR: M.hand } : {}) } });
   }
-
-  // Rolled edging: follows the contour K = w/2 of a patch with marching squares, then sweeps an oval along it.
-  trace(K, na, ny, full, trim, P, s) {
-    const W = na + 1, c = trim.w / 2 + (trim.inset || 0), pts = new Map(), adj = new Map(), v = (i, j) => K[i * W + j] - c, cols = full ? na : na;
-    const cut = (i, j, i2, j2) => { const J = full ? j % na : j, J2 = full ? j2 % na : j2, id = i * 4096 + J + ':' + (i2 * 4096 + J2); if (!pts.has(id)) { const a = v(i, j), b = v(i2, j2), t = a / (a - b), A = P(i, j), B = P(i2, j2); pts.set(id, A.map((q, n) => lerp(q, B[n], t))); } return id; };
-    for (let i = 0; i < ny; i++) for (let j = 0; j < cols; j++) {
-      const q = [v(i, j) > 0, v(i, j + 1) > 0, v(i + 1, j + 1) > 0, v(i + 1, j) > 0], e = []; if (q[0] !== q[1]) e.push(cut(i, j, i, j + 1)); if (q[1] !== q[2]) e.push(cut(i, j + 1, i + 1, j + 1)); if (q[3] !== q[2]) e.push(cut(i + 1, j, i + 1, j + 1)); if (q[0] !== q[3]) e.push(cut(i, j, i + 1, j));
-      for (let n = 0; n + 1 < e.length; n += 2) { const [a, b] = [e[n], e[n + 1]]; (adj.get(a) || adj.set(a, []).get(a)).push(b); (adj.get(b) || adj.set(b, []).get(b)).push(a); }
-    }
-    const seen = new Set(), run = (st) => { const L = [st]; seen.add(st); let cur = st; for (;;) { const nx = adj.get(cur).find((z) => !seen.has(z)); if (!nx) break; seen.add(nx); L.push(nx); cur = nx; } return L; }, lines = [];
-    for (const [id, n] of adj) if (n.length === 1 && !seen.has(id)) lines.push([run(id), false]); for (const id of adj.keys()) if (!seen.has(id)) { const L = run(id); lines.push([L, adj.get(L.at(-1)).includes(L[0])]); }
-    const rb = trim.w / 2, rn = trim.th ?? clamp(rb * 0.85, 0.0018, 0.005), m = 8;
-    for (const [ids, loop] of lines) {
-      let L = ids.map((id) => pts.get(id)); if (L.length < 4) continue; const n = L.length, g = (i) => L[loop ? (i + n) % n : clamp(i, 0, n - 1)];
-      for (let it = 0; it < 2; it++) L = L.map((p, i) => p.map((q, k) => q * 0.5 + (g(i - 1)[k] + g(i + 1)[k]) * 0.25));
-      const N = loop ? n + 1 : n, pos = [], uv = [], si = [], sw = [], idx = [];
-      for (let i = 0; i < N; i++) { const p = g(i), a = g(i - 1), b = g(i + 1); let tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2]; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl; const nl = Math.hypot(p[3], p[4], p[5]) || 1, nx = p[3] / nl, ny2 = p[4] / nl, nz = p[5] / nl, bx = ty * nz - tz * ny2, by = tz * nx - tx * nz, bz = tx * ny2 - ty * nx, wt = s.weight(p[6], 0);
-        for (let j = 0; j <= m; j++) { const th = j / m * 6.28319, cn = Math.cos(th) * rn, sb = Math.sin(th) * rb; pos.push(p[0] + nx * cn + bx * sb, p[1] + ny2 * cn + by * sb, p[2] + nz * cn + bz * sb); uv.push(i * 0.02, j / m); si.push(wt[0], wt[1] ?? 0, 0, 0); sw.push(1 - (wt[2] ?? 0), wt[2] ?? 0, 0, 0); if (i < N - 1 && j < m) { const q = i * (m + 1) + j; idx.push(q, q + 1, q + m + 1, q + 1, q + m + 2, q + m + 1); } } }
-      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); geo.setIndex(idx); geo.computeVertexNormals(); this.put(geo, trim.mat, s.part);
-    }
-  }
-
-  // A belt or strap that follows the torso profile between two heights.
-  band(y0, y1, off, mat, { seg = 48, bulge = 0.3 } = {}) {
-    const rows = [], n = this.T0.length - 1, find = (y) => { let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (catmull(this.T0, m)[0] > y) lo = m; else hi = m; } return catmull(this.T0, lo); };
-    for (let i = 0; i <= 8; i++) { const u = i / 8, r = find(lerp(y1, y0, u)), e = i === 0 || i === 8 ? -0.006 : off * (1 + bulge * Math.sin(u * Math.PI)); rows.push([lerp(y1, y0, u), r[1] + e, r[2] + e, r[3], 0]); }
-    this.put(tube(rows, { rings: 20, seg, sq: 2.35, weight: (y) => (y < 1.1 ? [BI.hips, BI.spine, smooth(0.98, 1.13, y)] : y < 1.44 ? [BI.spine, BI.chest, smooth(1.12, 1.27, y)] : [BI.chest, BI.neck, smooth(1.49, 1.57, y)]) }), mat, 'torso');
-  }
+  patch(name, mat, o) { this.body.patch(name, mat, o); }
+  // A plate or painted shape on the face; keep(x, y, z) is a signed distance in head coordinates.
+  mask(mat, keep, o) { this.body.patch('head', mat, { space: keep, off: 0.005, res: 0.0065, ...o }); }
+  // Cloth over neck and both shoulders, down to height y (front and back can differ by dip).
+  mantle(mat, trim, { y = 1.4, off = 0.02, dip = 0, top = 1.57, puff = 0.004, hem, open = 0, ...o } = {}) { this.body.patch('mantle', mat, { y0: 1.16, y1: top, off, puff, trim, keep: (a, v, m) => { const d = v - y + dip * Math.cos(a * RAD) + (hem ? hem(a) : 0); return open ? Math.min(d, (Math.abs(a) - open) * m) : d; }, ...o }); }
+  // Talons on the fingertips.
+  claws(mat, len, r = 0.0075) { for (const s of ['L', 'R']) for (let i = 0; i < 5; i++) { const b = `f${s}${i}2`, d = this.rest[b].clone().sub(this.rest[`f${s}${i}1`]).normalize(), g = new T.ConeGeometry(r, len, 9); g.translate(0, len / 2 + 0.004, 0); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(Y, d)); this.add(b, g, mat, 'open' + s); } }
+  // Lit irises.
+  eyes(mat, r = 0.006) { const e = this.rest.lid, h = this.rest.head, z = this.body.h.info.joints.REye[2] * 1.05 + 0.0015, Y0 = e.y - h.y; this.mask(mat, (x, y, q) => Math.min(r - Math.hypot(y - Y0, Math.abs(q) - z), x - 0.09), { off: 0.0007, res: 0.0016, skirt: false, cover: false }); }
+  // A belt or strap round the torso between two heights.
+  band(y0, y1, off, mat) { this.body.patch('torso', mat, { y0, y1, off: off * 0.8, puff: off * 0.3, res: (y1 - y0) / 3 }); }
 
   bake() {
-    for (const { mat, part, list } of this.buckets.values()) {
-      const m = new T.SkinnedMesh(merge(list), mat); m.frustumCulled = false; m.castShadow = !mat.transparent || mat.userData.shadow; m.receiveShadow = true; m.userData.part = part; m.userData.mat = mat;
-      m.bind(this.skel, new T.Matrix4()); this.root.add(m); this.meshes.push(m);
+    for (const { mat, part, scan, list } of this.buckets.values()) {
+      const m = new T.SkinnedMesh(scan ? T.mergeGeometries(list) : merge(list), mat); m.userData.scan = scan; m.frustumCulled = false; m.castShadow = !mat.transparent || mat.userData.shadow; m.receiveShadow = true; m.userData.part = part; m.userData.mat = mat;
+      m.bind(scan ? this.skelA : this.skel, new T.Matrix4()); this.root.add(m); this.meshes.push(m);
     }
     this.buckets.clear();
     this.grip(0, 0);
@@ -463,7 +372,9 @@ export class Rig {
   removeFrom(scene) { scene.remove(this.root); for (const r of this.ribbons) scene.remove(r.mesh); }
   show(part, v) { for (const m of this.meshes) if (m.userData.part === part || part === '*') m.userData.hide = !v; for (const r of this.ribbons) if (r.part === part || part === '*') r.mesh.visible = v; this.applyVis(); }
   showBones(v, part) { this.buildBones(); for (const m of this.boneMeshes) if (!part || m.userData.part === part) m.visible = v; }
-  grip(l, r) { const a = l > 0.5, b = r > 0.5; if (this._gl === a && this._gr === b) return; this._gl = a; this._gr = b; this.applyVis(); }
+  // Fist (0) to open hand (1): curls every finger and swaps the pieces that only fit one of them.
+  grip(l, r) { const B = this.bones; for (const s of ['L', 'R']) { const g = clamp(s === 'L' ? l : r, 0, 1), h = B['hand' + s]; for (let i = 0; i < 5; i++) { const f = this.body.fingers[s + i], C = i ? CURL : THUMB, sp = this.b.spread || 0; let a = 0; S.p2.copy(h.position); S.q.copy(h.quaternion); for (let k = 0; k < 3; k++) { const b = B[`f${s}${i}${k}`]; S.p2.add(S.u.copy(f.off[k]).applyQuaternion(S.q)); a += lerp(C[0][k], C[1][k] + (i ? (i - 2) * 2 : 0) - sp, g) * RAD; b.position.copy(S.p2); S.q.copy(h.quaternion).multiply(S.q2.setFromAxisAngle(f.ax, a)); b.quaternion.copy(S.q); } } } this.swap(l, r); }
+  swap(l, r) { const a = l > 0.5, b = r > 0.5; if (this._gl === a && this._gr === b) return; this._gl = a; this._gr = b; this.applyVis(); }
   applyVis() { for (const m of this.meshes) { const p = m.userData.part; m.visible = !m.userData.hide && !(p === 'fistL' && this._gl) && !(p === 'openL' && !this._gl) && !(p === 'fistR' && this._gr) && !(p === 'openR' && !this._gr) && !(p === 'stump' && !this.split); } }
   // Removes the triangles that bridge hips and spine, so the body can come apart at the waist.
   tear(on) {
@@ -475,7 +386,7 @@ export class Rig {
   tintBones(part, mat) { this.buildBones(); for (const m of this.boneMeshes) if (m.material !== mat && (!part || m.userData.part === part) && m.material.type !== 'MeshBasicMaterial') m.material = mat || this.boneMat; }
   // A loose copy of the head (mask, hair and all) for decapitations.
   detachHead() {
-    const g = new T.Group(), r = this.rest.head; for (const m of this.meshes) if (m.userData.part === 'head') { const q = m.geometry.clone(); q.translate(-r.x, -r.y - 0.06, -r.z); q.deleteAttribute('skinIndex'); q.deleteAttribute('skinWeight'); const h = new T.Mesh(q, m.userData.mat); h.castShadow = true; g.add(h); }
+    const g = new T.Group(), r = this.rest.head; for (const m of this.meshes) if (m.userData.part === 'head') { const q = m.geometry.clone(); if (m.userData.scan) q.applyMatrix4(this.body.mats[BI.head]); q.translate(-r.x, -r.y - 0.06, -r.z); q.deleteAttribute('skinIndex'); q.deleteAttribute('skinWeight'); const h = new T.Mesh(q, m.userData.mat); h.castShadow = true; g.add(h); }
     g.scale.setScalar(this.scale); return g;
   }
   reset() {
@@ -498,15 +409,17 @@ export class Rig {
     B.neck.quaternion.copy(cq).slerp(B.head.quaternion, 0.5);
     B.neck.position.set(0, 0.26, 0).applyQuaternion(cq).add(B.chest.position);
     B.head.position.set(0.01, 0.08, 0).applyQuaternion(B.neck.quaternion).add(B.neck.position);
-    B.head.scale.setScalar(this.headScale * (b.head || 0.93));
+    const hs = this.headScale * (b.head || 0.93); B.head.scale.setScalar(hs);
+    for (const [n, a] of [['jaw', this.jaw], ['lid', this.lid]]) { B[n].position.copy(this.rest[n]).sub(this.rest.head).multiplyScalar(hs).applyQuaternion(B.head.quaternion).add(B.head.position); B[n].quaternion.copy(B.head.quaternion).multiply(S.q.setFromAxisAngle(Z, a)); B[n].scale.setScalar(hs); }
     for (const s of ['L', 'R']) {
       const sg = s === 'R' ? 1 : -1;
       const A = B['arm' + s].position.set(0, 0.19, sg * b.sh).applyQuaternion(cq).add(B.chest.position);
       const Tg = toRoot(S.t, s === 'L' ? 'l' : 'rh'), pk = s === 'L' ? 'le' : 're';
       // Let the shoulder girdle follow long reaches a little.
+      const el = S.u.copy(Tg).sub(A).normalize(), up = el.dot(S.w.set(0, 1, 0).applyQuaternion(cq)); A.addScaledVector(S.w, smooth(-0.25, 0.95, up) * 0.05); // raised arms lift the shoulder
       const rd = S.u.copy(Tg).sub(A), over = rd.length() - (UPPER + FORE) * 0.96; if (over > 0) A.addScaledVector(rd.normalize(), Math.min(over, 0.05));
       ik(A, Tg, UPPER, FORE, S.p.set(g(pk, 0), g(pk, 1), g(pk, 2)).applyQuaternion(Qb), -1, B['arm' + s], B['fore' + s], B['hand' + s]);
-      B['hand' + s].quaternion.copy(B['fore' + s].quaternion);
+      B['hand' + s].quaternion.copy(B['fore' + s].quaternion); this.shoulder(s, sg, cq);
       let hq2 = hq, hp2 = hp; if (this.split) hp2 = S.u.copy(hp).add(this.split);
       const H = B['thigh' + s].position.set(0, -0.02, sg * b.hip).applyQuaternion(hq2).add(hp2);
       const fk = s === 'L' ? 'lf' : 'rf', F = toRoot(S.t, fk); if (this.split) F.add(this.split); const kk = s === 'L' ? 'lk' : 'rk';
@@ -518,6 +431,15 @@ export class Rig {
     if (this.split) B.hips.position.add(this.split);
     this.grip(g('g', 0), g('g', 1));
     this.extra?.(this, B);
+  }
+
+  // Collarbone, upper-arm and forearm twist bones, so shoulders and wrists deform like flesh.
+  shoulder(s, sg, cq) {
+    const B = this.bones, R = this.rest, c = B['clav' + s], a = B['arm' + s], i = S.q.copy(cq).invert();
+    c.position.copy(R['clav' + s]).sub(R.chest).applyQuaternion(cq).add(B.chest.position); S.u.copy(R['arm' + s]).sub(R['clav' + s]).normalize(); S.w.copy(a.position).sub(c.position).applyQuaternion(i).normalize(); c.quaternion.copy(cq).multiply(S.q2.setFromUnitVectors(S.u, S.w));
+    // The top of the upper arm swings with the arm but takes little of its twist. Measured from a mid-range pose, so it never flips.
+    S.w.set(0, -1, 0).applyQuaternion(a.quaternion).applyQuaternion(i); S.u.set(0.45, -0.35, 0.82 * sg).normalize(); S.q2.setFromUnitVectors(S.u, S.w); S.q3.setFromUnitVectors(S.w.set(0, -1, 0), S.u); const up = B['up' + s]; up.position.copy(a.position); up.quaternion.copy(cq).multiply(S.q2).multiply(S.q3).slerp(a.quaternion, 0.35);
+    B['tw' + s].position.copy(B['fore' + s].position); B['tw' + s].quaternion.copy(B['fore' + s].quaternion);
   }
 
   place(x, y, face, scale, z = 0, yaw = 0) {
@@ -534,7 +456,9 @@ export class Rig {
   world(bone, x = 0, y = 0, z = 0, out = V()) { const b = this.bones[bone]; return out.set(x, y, z).applyQuaternion(b.quaternion).add(b.position).applyMatrix4(this.root.matrixWorld); }
 }
 
-const S = { qb: new T.Quaternion(), q: new T.Quaternion(), q2: new T.Quaternion(), piv: V(), off: V(), t: V(), u: V(), p: V() };
+const S = { qb: new T.Quaternion(), q: new T.Quaternion(), q2: new T.Quaternion(), q3: new T.Quaternion(), piv: V(), off: V(), t: V(), u: V(), w: V(), p: V(), p2: V() };
+// Finger joint angles for a fist and for a relaxed open hand.
+const CURL = [[78, 92, 62], [12, 16, 10]], THUMB = [[30, 32, 40], [4, 8, 6]];
 const I = { d: V(), e: V(), x: V(), y: V(), z: V(), b: V(), m: new T.Matrix4() };
 function orient(q, x, y, z) { I.m.makeBasis(x, y, z); q.setFromRotationMatrix(I.m); }
 // Two-bone IK. sign -1: joint bends like an elbow (pole points at the elbow); +1: like a knee.
